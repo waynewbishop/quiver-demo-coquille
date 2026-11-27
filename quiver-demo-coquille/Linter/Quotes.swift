@@ -17,7 +17,7 @@ import Foundation
 /// contents of a string literal.
 ///
 /// A span opens with `"`, `“` or `«` and ends at the matching `"`, `”` or `»` on the same
-/// line, so a name such as "Trader Joe's" stays whole. An apostrophe never ends a span.
+/// line, so a name such as "Mom's Market" stays whole. An apostrophe never ends a span.
 /// The quote marks themselves stay in the text; only what sits between them is skipped.
 /// A quote with no closing mark is never an error: it raises a warning at the opening
 /// mark, and only the rest of that line goes unchecked.

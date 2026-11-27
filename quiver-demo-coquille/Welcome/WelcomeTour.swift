@@ -425,7 +425,7 @@ struct KeyCap: View {
 }
 
 #if os(macOS)
-/// The Help menu's Welcome to Coquille, which reopens the tour window.
+/// The Help menu: Welcome to Coquille, which reopens the tour window, and Quotes and Notes.
 struct WelcomeCommands: Commands {
 
     @Environment(\.openWindow) private var openWindow
@@ -433,6 +433,7 @@ struct WelcomeCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .help) {
             Button("Welcome to Coquille") { openWindow(id: WelcomeTour.windowID) }
+            Button("Quotes and Notes") { openWindow(id: QuotesHelp.windowID) }
         }
     }
 }

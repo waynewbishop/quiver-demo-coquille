@@ -34,8 +34,45 @@ final class PromptCatalogTests: XCTestCase {
         XCTAssertGreaterThan(prompts.count, 1)
         XCTAssertEqual(Set(prompts.map(\.id)).count, prompts.count)
         XCTAssertEqual(prompts.first?.id, "daily-life-morning")
-        XCTAssertEqual(prompts.count, 14)
+        XCTAssertEqual(prompts.filter { $0.holiday == nil }.count, 14)
+        XCTAssertEqual(prompts.compactMap(\.holiday), ["easter", "10-31", "12-25", "01-01"])
         XCTAssertEqual(prompts.compactMap(\.starter), ["Il fait ", "Je suis à ", "Je me sens ", "Je porte "])
+    }
+
+    /// Returns the bundled prompt id for noon on a date in UTC.
+    private func bundledID(year: Int, month: Int, day: Int) throws -> String {
+        var utc = Calendar.current
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let date = try XCTUnwrap(utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12)))
+        return PromptCatalog.prompt(on: date, calendar: utc, from: PromptCatalog.bundled()).id
+    }
+
+    func testHolidaysReplaceTheRotationOnTheirDay() throws {
+        XCTAssertEqual(try bundledID(year: 2027, month: 3, day: 28), "holiday-easter")
+        XCTAssertEqual(try bundledID(year: 2026, month: 10, day: 31), "holiday-halloween")
+        XCTAssertEqual(try bundledID(year: 2026, month: 12, day: 25), "holiday-christmas")
+        XCTAssertEqual(try bundledID(year: 2027, month: 1, day: 1), "holiday-new-year")
+        XCTAssertFalse(try bundledID(year: 2026, month: 12, day: 24).hasPrefix("holiday-"))
+    }
+
+    func testEasterDatesMatchKnownYears() {
+        XCTAssertTrue(PromptCatalog.easterSunday(year: 2026) == (4, 5))
+        XCTAssertTrue(PromptCatalog.easterSunday(year: 2027) == (3, 28))
+        XCTAssertTrue(PromptCatalog.easterSunday(year: 2028) == (4, 16))
+        XCTAssertTrue(PromptCatalog.easterSunday(year: 2038) == (4, 25))
+    }
+
+    func testHolidaysLeaveOtherDaysUnchanged() throws {
+        let rotation = PromptCatalog.bundled().filter { $0.holiday == nil }
+        var utc = Calendar.current
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let start = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12)))
+        for offset in 0..<800 {
+            let date = try XCTUnwrap(utc.date(byAdding: .day, value: offset, to: start))
+            let chosen = PromptCatalog.prompt(on: date, calendar: utc, from: PromptCatalog.bundled())
+            guard chosen.holiday == nil else { continue }
+            XCTAssertEqual(chosen, PromptCatalog.prompt(on: date, calendar: utc, from: rotation))
+        }
     }
 
     func testDecodePreservesOrderAndRejectsUnusableData() throws {

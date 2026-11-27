@@ -100,5 +100,41 @@
     "level": "A1",
     "topic": "Daily life",
     "lesson": "Your day"
+  },
+  {
+    "id": "holiday-easter",
+    "text": "What are you doing for Easter?",
+    "level": "A1",
+    "topic": "Holidays",
+    "lesson": "Easter",
+    "holiday": "easter",
+    "greeting": "Joyeuses Pâques"
+  },
+  {
+    "id": "holiday-halloween",
+    "text": "What's your Halloween costume?",
+    "level": "A1",
+    "topic": "Holidays",
+    "lesson": "Halloween",
+    "holiday": "10-31",
+    "greeting": "Joyeux Halloween"
+  },
+  {
+    "id": "holiday-christmas",
+    "text": "What are you doing for Christmas?",
+    "level": "A1",
+    "topic": "Holidays",
+    "lesson": "Christmas Day",
+    "holiday": "12-25",
+    "greeting": "Joyeux Noël"
+  },
+  {
+    "id": "holiday-new-year",
+    "text": "What's your New Year's resolution?",
+    "level": "A1",
+    "topic": "Holidays",
+    "lesson": "New Year's Day",
+    "holiday": "01-01",
+    "greeting": "Bonne année"
   }
 ]

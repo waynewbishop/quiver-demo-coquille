@@ -71,6 +71,13 @@ import SwiftUI
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+
+        // Opens from Help › Quotes and Notes.
+        Window("Quotes and Notes", id: QuotesHelp.windowID) {
+            QuotesHelp()
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
         #endif
     }
 }

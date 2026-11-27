@@ -22,4 +22,8 @@ nonisolated struct WritingPrompt: Identifiable, Codable, Equatable, Sendable {
     let lesson: String
     /// French that opens the answer, ending in a space, for prompts that give the learner a start.
     var starter: String? = nil
+    /// The day this prompt replaces the rotation: `"easter"` or a fixed `"MM-DD"` such as `"12-25"`.
+    var holiday: String? = nil
+    /// The French greeting the widget shows on that day, such as "Joyeux Noël".
+    var greeting: String? = nil
 }

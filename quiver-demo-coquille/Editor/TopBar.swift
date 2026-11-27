@@ -93,7 +93,7 @@ struct CompactToolbar: ToolbarContent {
 
 /// The More menu on iPhone and iPad: New, Save, Share Text, Share as Postcard and the
 /// phrasebook first, then Save as New Entry, Explain and the painting, then font size,
-/// progress and settings.
+/// progress, settings and the Quotes and Notes help.
 ///
 /// Share Text stands in for Export a Copy, since the share sheet can save to Files.
 /// Save as New Entry shows only once the page is a saved entry, because before that it
@@ -108,6 +108,7 @@ struct MoreMenuItems: View {
     @Binding var showsSettings: Bool
     /// Hands a file command to the editor, which asks about unsaved changes first.
     let perform: (FileRequest) -> Void
+    @Environment(\.showQuotesHelp) private var showQuotesHelp
     /// Whether Select All shows, which only iPhone needs; the Mac and iPad have it on the keyboard.
     var offersSelectAll = false
 
@@ -151,6 +152,10 @@ struct MoreMenuItems: View {
             Button("Settings", systemImage: "gear") {
                 hideKeyboard()
                 showsSettings = true
+            }
+            Button("Quotes and Notes", systemImage: "quote.opening") {
+                hideKeyboard()
+                showQuotesHelp()
             }
         }
     }

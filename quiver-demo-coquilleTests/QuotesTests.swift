@@ -55,7 +55,7 @@ final class QuotesTests: XCTestCase {
 
     // An apostrophe never ends a quote, so the name stays whole.
     func testApostropheDoesNotEndQuote() {
-        let text = "chez \"Trader Joe's\"."
+        let text = "chez \"Mom's Market\"."
         XCTAssertEqual(Quotes.ranges(in: text), [6..<18])
     }
 
@@ -66,7 +66,7 @@ final class QuotesTests: XCTestCase {
 
     // Masking keeps every offset and every line break.
     func testMaskingKeepsOffsets() {
-        let text = "Je suis chez \"Trader Joe's\".\nBonjour"
+        let text = "Je suis chez \"Mom's Market\".\nBonjour"
         let masked = Quotes.masked(text)
         XCTAssertEqual(masked.count, text.count)
         XCTAssertEqual(masked, "Je suis chez \"            \".\nBonjour")
@@ -77,19 +77,20 @@ final class QuotesTests: XCTestCase {
     // A quoted name is never shown to the checker.
     func testQuotedNameRaisesNothing() throws {
         let linter = try linter()
-        XCTAssertTrue(linter.lint("Je suis garé à \"Trader Joe's\".").isEmpty)
-        XCTAssertTrue(linter.lint("Je suis garé chez « Trader Joe's ».").isEmpty)
+        XCTAssertTrue(linter.lint("Je suis garé à \"Mom's Market\".").isEmpty)
+        XCTAssertTrue(linter.lint("Je suis garé chez « Mom's Market ».").isEmpty)
     }
 
     // The same name outside quotes is still checked.
     func testUnquotedNameIsStillChecked() throws {
-        let issues = try linter().lint("Je suis garé chez Trader Joe's.")
-        XCTAssertTrue(issues.contains { $0.original == "Joe" })
+        let issues = try linter().lint("Je suis allé au supermarket.")
+        XCTAssertTrue(issues.contains { $0.original == "supermarket" })
+        XCTAssertTrue(try linter().lint("Je suis allé au « supermarket ».").isEmpty)
     }
 
     // The French around a quote is still checked.
     func testFrenchAroundQuoteIsStillChecked() throws {
-        let issues = try linter().lint("Je suis gare chez \"Trader Joe's\".")
+        let issues = try linter().lint("Je suis gare chez \"Mom's Market\".")
         XCTAssertFalse(issues.isEmpty)
         XCTAssertTrue(issues.allSatisfy { $0.original.lowercased() == "gare" })
     }
@@ -98,19 +99,19 @@ final class QuotesTests: XCTestCase {
 
     // A quote with no closing mark is a warning at its opening mark, never an error.
     func testUnclosedQuoteWarnsAtOpeningMark() throws {
-        let text = "Je suis allé à \"Trader Joe's."
+        let text = "Je suis allé à \"Mom's Market."
         let issues = try linter().lint(text)
         let warning = try XCTUnwrap(issues.first { $0.kind == .quotation })
         XCTAssertEqual(warning.severity, .warning)
         XCTAssertEqual(warning.offset, 15)
         XCTAssertEqual(warning.length, 1)
         XCTAssertFalse(warning.severity.blocksPlayback)
-        XCTAssertFalse(issues.contains { $0.original == "Joe" })
+        XCTAssertFalse(issues.contains { ["Mom", "Market"].contains($0.original) })
     }
 
     // An unclosed quote only silences the rest of its own line.
     func testUnclosedQuoteStopsAtLineEnd() throws {
-        let issues = try linter().lint("Je suis allé à \"Trader Joe's.\nChez Joe.")
+        let issues = try linter().lint("Je suis allé à \"Mom's Market.\nChez Joe.")
         XCTAssertTrue(issues.contains { $0.kind == .spelling || $0.original == "Joe" })
         XCTAssertEqual(Quotes.unclosed(in: "a \"b\nc"), [2])
     }

@@ -11,6 +11,8 @@ struct ContentView: View {
     @AppStorage(WelcomeTour.seenKey) private var hasSeenTour = false
     /// Whether the welcome tour is up, on iPhone and iPad.
     @State private var showsTour = false
+    /// Whether the Quotes and Notes help is up, on iPhone and iPad.
+    @State private var showsQuotesHelp = false
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -39,11 +41,22 @@ struct ContentView: View {
             }
         }
         .environment(\.showWelcomeTour, ShowWelcomeTourAction { showTour() })
+        .environment(\.showQuotesHelp, ShowQuotesHelpAction { showQuotesHelp() })
         .onAppear {
             if !hasSeenTour { showTour() }
         }
         #if !os(macOS)
         .modifier(TourPresentation(isPresented: $showsTour))
+        .sheet(isPresented: $showsQuotesHelp) { QuotesHelp() }
+        #endif
+    }
+
+    /// Shows the Quotes and Notes help: its own window on the Mac, a sheet elsewhere.
+    private func showQuotesHelp() {
+        #if os(macOS)
+        openWindow(id: QuotesHelp.windowID)
+        #else
+        showsQuotesHelp = true
         #endif
     }
 

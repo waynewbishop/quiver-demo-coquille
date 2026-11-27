@@ -60,9 +60,50 @@ nonisolated enum PromptCatalog {
         prompt(on: date, calendar: calendar, from: bundled(in: bundle))
     }
 
+    /// Chooses from `prompts`: a holiday's own prompt on its day, otherwise the daily rotation.
+    /// Holiday prompts never join the rotation, so adding one leaves every other day unchanged.
+    static func prompt(on date: Date, calendar: Calendar, from prompts: [WritingPrompt]) -> WritingPrompt {
+        if let holiday = prompts.first(where: { isHoliday($0, on: date, calendar: calendar) }) {
+            return holiday
+        }
+        return rotation(on: date, calendar: calendar, from: prompts.filter { $0.holiday == nil })
+    }
+
+    /// Whether `date`'s local day is `prompt`'s holiday.
+    static func isHoliday(_ prompt: WritingPrompt, on date: Date, calendar: Calendar) -> Bool {
+        guard let holiday = prompt.holiday else { return false }
+        let day = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return false }
+        if holiday == "easter" {
+            let easter = easterSunday(year: year)
+            return easter.month == month && easter.day == dayOfMonth
+        }
+        let parts = holiday.split(separator: "-").compactMap { Int($0) }
+        return parts.count == 2 && parts[0] == month && parts[1] == dayOfMonth
+    }
+
+    /// Western (Gregorian) Easter Sunday for `year`, by the anonymous Gregorian algorithm.
+    static func easterSunday(year: Int) -> (month: Int, day: Int) {
+        let a = year % 19
+        let b = year / 100
+        let c = year % 100
+        let d = b / 4
+        let e = b % 4
+        let f = (b + 8) / 25
+        let g = (b - f + 1) / 3
+        let h = (19 * a + b - d - g + 15) % 30
+        let i = c / 4
+        let k = c % 4
+        let l = (32 + 2 * e + 2 * i - h - k) % 7
+        let m = (a + 11 * h + 22 * l) / 451
+        let month = (h + l - 7 * m + 114) / 31
+        let day = (h + l - 7 * m + 114) % 31 + 1
+        return (month, day)
+    }
+
     /// Chooses from `prompts` using calendar-day arithmetic, including across DST changes.
     /// The choice looks random but holds all day, and each round of the list uses every prompt once.
-    static func prompt(on date: Date, calendar: Calendar, from prompts: [WritingPrompt]) -> WritingPrompt {
+    private static func rotation(on date: Date, calendar: Calendar, from prompts: [WritingPrompt]) -> WritingPrompt {
         guard !prompts.isEmpty,
               let reference = calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)),
               let days = calendar.dateComponents(

@@ -796,7 +796,9 @@
       "theme": "fetes",
       "genre": "Nature morte",
       "painter": "Cézanne",
-      "description": "A decorated Christmas tree with a gold star and presents beneath it"
+      "description": "A decorated Christmas tree with a gold star and presents beneath it",
+      "promptID": "holiday-christmas",
+      "french": "Qu'est-ce que vous faites pour Noël\u00A0?"
     },
     {
       "id": "le-nouvel-an",
@@ -806,7 +808,9 @@
       "theme": "fetes",
       "genre": "Paysage",
       "painter": "Monet",
-      "description": "Fireworks bursting over a city skyline at midnight"
+      "description": "Fireworks bursting over a city skyline at midnight",
+      "promptID": "holiday-new-year",
+      "french": "Quelle est votre résolution pour la nouvelle année\u00A0?"
     },
     {
       "id": "le-14-juillet",
@@ -836,7 +840,9 @@
       "theme": "fetes",
       "genre": "Paysage",
       "painter": "Monet",
-      "description": "Carved pumpkins glowing outside a house under a full moon"
+      "description": "Carved pumpkins glowing outside a house under a full moon",
+      "promptID": "holiday-halloween",
+      "french": "Quel est votre costume d'Halloween\u00A0?"
     },
     {
       "id": "paques",
@@ -846,7 +852,9 @@
       "theme": "fetes",
       "genre": "Paysage",
       "painter": "Monet",
-      "description": "Painted eggs hidden in the grass under blossoming trees"
+      "description": "Painted eggs hidden in the grass under blossoming trees",
+      "promptID": "holiday-easter",
+      "french": "Qu'est-ce que vous faites pour Pâques\u00A0?"
     },
     {
       "id": "la-galette-des-rois",

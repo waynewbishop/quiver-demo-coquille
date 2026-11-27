@@ -30,6 +30,18 @@ enum TableauWords {
     static let header = "TABLEAU DU JOUR"
     static let tapToWrite = "Touchez pour écrire"
     static let thisWeek = "CETTE SEMAINE"
+
+    /// The small face's label: the holiday greeting on a holiday, otherwise "AUJOURD'HUI".
+    static func today(for prompt: WritingPrompt) -> String {
+        prompt.greeting?.uppercased() ?? today
+    }
+
+    /// The header: the holiday greeting on a holiday, otherwise "TABLEAU DU JOUR",
+    /// followed by the prompt's topic when `withTopic` is set.
+    static func header(for prompt: WritingPrompt, withTopic: Bool = false) -> String {
+        if let greeting = prompt.greeting { return greeting.uppercased() }
+        return withTopic ? "\(header) · \(prompt.topic.uppercased())" : header
+    }
 }
 
 /// Picks the face for the widget's size and makes the whole widget one tap to today's prompt.
@@ -162,7 +174,7 @@ struct SmallFace: View {
     /// Today's prompt in French over the bottom of the painting.
     private var caption: some View {
         VStack(alignment: .leading, spacing: 3) {
-            MonoLabel(text: TableauWords.today).opacity(0.85)
+            MonoLabel(text: TableauWords.today(for: entry.prompt)).opacity(0.85)
             Text(entry.tableau?.french ?? entry.prompt.text)
                 .font(.plexSans(14, weight: .medium, relativeTo: .subheadline))
                 .lineLimit(3)
@@ -190,7 +202,7 @@ struct MediumFace: View {
                     .frame(width: proxy.size.width * 0.44)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 5) {
-                        MonoLabel(text: TableauWords.header)
+                        MonoLabel(text: TableauWords.header(for: entry.prompt))
                             .foregroundStyle(TableauColor.secondary)
                         Text(entry.tableau?.french ?? entry.prompt.text)
                             .font(.plexSans(16, weight: .medium, relativeTo: .headline))
@@ -226,7 +238,7 @@ struct LargeFace: View {
                 FilledPainting(tableau: entry.tableau)
                     .frame(height: proxy.size.height * 0.42)
                 VStack(alignment: .leading, spacing: 8) {
-                    MonoLabel(text: "\(TableauWords.header) · \(entry.prompt.topic.uppercased())")
+                    MonoLabel(text: TableauWords.header(for: entry.prompt, withTopic: true))
                         .foregroundStyle(TableauColor.secondary)
                     Text(entry.tableau?.french ?? entry.prompt.text)
                         .font(.plexSans(17, weight: .medium, relativeTo: .headline))
@@ -265,7 +277,7 @@ struct ExtraLargeFace: View {
                 FilledPainting(tableau: entry.tableau)
                     .frame(width: proxy.size.width * 0.53)
                 VStack(alignment: .leading, spacing: 5) {
-                    MonoLabel(text: "\(TableauWords.header) · \(entry.prompt.topic.uppercased())", size: 10)
+                    MonoLabel(text: TableauWords.header(for: entry.prompt, withTopic: true), size: 10)
                         .foregroundStyle(TableauColor.secondary)
                     Text(entry.tableau?.french ?? entry.prompt.text)
                         .font(.plexSans(17, weight: .medium, relativeTo: .headline))
