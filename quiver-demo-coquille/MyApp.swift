@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 @main struct MyApp: App {
 
@@ -15,6 +18,11 @@ import SwiftUI
     init() {
         AppFonts.register()
         PostcardRenderer.removeOldExports()
+        #if os(macOS)
+        // Coquille has one editor, since every editor window would share one kept draft.
+        // Tabs would open a second editor, so they're turned off.
+        NSWindow.allowsAutomaticWindowTabbing = false
+        #endif
     }
 
     var body: some Scene {

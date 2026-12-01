@@ -25,6 +25,9 @@ struct ContentView: View {
             pendingRoute: $pendingRoute
         )
         .onOpenURL { open($0) }
+        // Links from the widget and Control Center go to the editor that's open rather
+        // than opening a second one, since every editor shares one kept draft.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         // Reconciles Pro when the learner comes back, perhaps after managing the subscription.
         .onReceive(NotificationCenter.default.appBecameActive) { _ in
             Task { await pro.refresh() }

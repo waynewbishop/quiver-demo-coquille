@@ -728,6 +728,27 @@ final class EditorModelTests: XCTestCase {
         XCTAssertTrue(second.isEdited)
     }
 
+    // A file changed in another app while a draft was kept raises the save conflict
+    // after a relaunch, rather than being written over.
+    func testRestoredDraftDoesNotOverwriteAnOutsideEdit() throws {
+        let files = try makeJournal()
+        let first = try makeModel(files)
+        let url = try files.journal.createEntry(text: "Il pleut.", title: "Pluie")
+        try first.openEntry(url)
+        type("Il pleut fort.", into: first)
+        first.lintNow()
+        try Data("Il neige.".utf8).write(to: url, options: .atomic)
+
+        let second = try makeModel(files)
+        second.restore()
+        XCTAssertEqual(second.plainText, "Il pleut fort.")
+        XCTAssertTrue(second.isEdited)
+        XCTAssertThrowsError(try second.save()) { error in
+            XCTAssertTrue(error is Journal.FileChangedElsewhere)
+        }
+        XCTAssertEqual(try FrenchTextFile.text(at: url), "Il neige.")
+    }
+
     // Renaming an entry with unsaved changes keeps those changes for the next launch.
     func testRestoreAfterRenameBringsBackUnsavedChanges() throws {
         let files = try makeJournal()

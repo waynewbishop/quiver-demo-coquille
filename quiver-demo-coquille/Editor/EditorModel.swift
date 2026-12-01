@@ -1071,7 +1071,14 @@ final class EditorModel {
         var contents = draft?.text ?? ""
         if case .entry(let url) = restored {
             if let file = try? FrenchTextFile.text(at: url) {
-                saved = file
+                // The draft's changes were made against the entry as it was then, so that
+                // stays the baseline: if another app changed the file since, Save raises
+                // the save conflict instead of writing over it.
+                if let draft, draft.text != file, let baseline = draft.savedText {
+                    saved = baseline
+                } else {
+                    saved = file
+                }
                 contents = draft?.text ?? file
             } else {
                 restored = .unsaved
