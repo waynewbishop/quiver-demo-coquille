@@ -19,11 +19,11 @@ import XCTest
 @MainActor
 final class QuotesTests: XCTestCase {
 
-    /// Reports "Joe" and "supermarket" wherever they appear in the text it is given, so a
+    /// Reports "Joe" and "potluck" wherever they appear in the text it is given, so a
     /// test can tell whether the checker was shown the quoted word.
     private struct NameSpellChecker: SpellChecker {
         /// The words this checker treats as misspelled.
-        private let names = ["Joe", "supermarket"]
+        private let names = ["Joe", "potluck"]
 
         func misspellings(in text: String) -> [Misspelling] {
             let characters = Array(text)
@@ -89,9 +89,9 @@ final class QuotesTests: XCTestCase {
 
     // The same name outside quotes is still checked.
     func testUnquotedNameIsStillChecked() throws {
-        let issues = try linter().lint("Je suis allé au supermarket.")
-        XCTAssertTrue(issues.contains { $0.original == "supermarket" })
-        XCTAssertTrue(try linter().lint("Je suis allé au « supermarket ».").isEmpty)
+        let issues = try linter().lint("Je suis allé au potluck.")
+        XCTAssertTrue(issues.contains { $0.original == "potluck" })
+        XCTAssertTrue(try linter().lint("Je suis allé au « potluck ».").isEmpty)
     }
 
     // The French around a quote is still checked.

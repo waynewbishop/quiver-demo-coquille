@@ -13,18 +13,27 @@
 
 import SwiftUI
 
-/// The page shown in the About dialog.
-private enum AboutPage {
+/// The page shown in the About window, picked from the tabs across the top.
+private enum AboutPage: CaseIterable {
     case about
-    case acknowledgments
+    case credits
     case privacy
+
+    /// The tab's label, in the tour's mono caps.
+    var label: String {
+        switch self {
+        case .about: "ABOUT"
+        case .credits: "CREDITS"
+        case .privacy: "PRIVACY"
+        }
+    }
 }
 
-/// The About dialog: a stack of painting stamps over the app's name, tagline, version and
-/// links to the acknowledgments and privacy pages.
+/// The About window, in the welcome tour's layout: the stack of painting stamps on the
+/// stage, and About, Credits and Privacy as tabs where the tour shows its step.
 ///
-/// The Mac shows it in its own fixed-size window, the iPad in a sheet sized to it, and the
-/// iPhone in a full sheet with a Done button.
+/// The Mac shows it in its own window, and iPhone and iPad in a sheet. The paintings stay
+/// in place while the tabs change, so the stack keeps its order.
 struct AboutView: View {
 
     /// The Mac window's scene identifier, used by the app menu and Settings.
@@ -32,76 +41,154 @@ struct AboutView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var page = AboutPage.about
-    /// Lives here, not in the stack, so the order survives a visit to Privacy.
     @State private var deck = ShuffleDeck(count: TableauCatalog.available.count)
 
-    #if os(macOS)
-    private let isCompact = false
-    #else
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-    #endif
-
     var body: some View {
-        Group {
+        TourFrame(close: { dismiss() }) {
+            tabs
+        } stage: {
+            #if os(macOS)
+            StampStack(deck: $deck, stampWidth: 300, titleSize: 24)
+            #else
+            StampStack(deck: $deck, stampWidth: 210, titleSize: 19)
+            #endif
+        } page: {
             switch page {
             case .about: aboutPage
-            case .acknowledgments: AcknowledgmentsPage(isCompact: isCompact) { page = .about }
-            case .privacy: PrivacyPage(isCompact: isCompact) { page = .about }
+            case .credits: creditsPage
+            case .privacy: privacyPage
             }
+        } footer: {
+            footer
         }
-        // Room for the Mac window's controls.
-        .padding(.top, isCompact ? 0 : 40)
-        .frame(width: isCompact ? nil : 440, height: isCompact ? nil : 620)
-        .frame(maxWidth: isCompact ? .infinity : nil, maxHeight: isCompact ? .infinity : nil)
-        .foregroundStyle(Color("AboutInk"))
-        .tint(.brand)
-        .background(Color("AboutPanel"))
-        .overlay(alignment: .topTrailing) {
-            if isCompact {
-                Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-                    .padding(16)
+    }
+
+    /// About, Credits and Privacy, with the current one in the brand color and underlined.
+    private var tabs: some View {
+        HStack(spacing: 18) {
+            ForEach(AboutPage.allCases, id: \.self) { tab in
+                Button(tab.label) { page = tab }
+                    .buttonStyle(.plain)
+                    .font(.plexMono(12, weight: .medium, relativeTo: .caption))
+                    .tracking(1)
+                    .foregroundStyle(tab == page ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .padding(.bottom, 3)
+                    .overlay(alignment: .bottom) {
+                        if tab == page {
+                            Rectangle().fill(.tint).frame(height: 2)
+                        }
+                    }
+                    #if !os(macOS)
+                    .frame(minHeight: 44)
+                    #endif
+                    .accessibilityAddTraits(tab == page ? .isSelected : [])
             }
         }
     }
 
-    /// The stamp stack, then the name, tagline and version, with the links and copyright at the foot.
+    /// The app's name, tagline and what it is, with the version.
+    @ViewBuilder
     private var aboutPage: some View {
-        VStack(spacing: 0) {
-            StampStack(deck: $deck)
-                .frame(height: 300)
-            Text("Coquille")
-                .font(.system(size: 30, weight: .semibold))
-                .padding(.top, 18)
-            Text(french("Un compilateur pour votre français."))
-                .font(.cormorant(fixed: 21))
-                .padding(.top, 6)
-            Text("Version \(Bundle.main.versionAndBuild)")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
-            Spacer(minLength: 16)
-            HStack(spacing: 22) {
-                Button("Acknowledgments") { page = .acknowledgments }
-                Button("Privacy") { page = .privacy }
+        TourTitle("Coquille")
+        Text(french("Un compilateur pour votre français."))
+            .font(.cormorant(22, weight: .medium, relativeTo: .title3))
+            .padding(.top, 6)
+        #if os(macOS)
+        TourBody("Write in French, see each mistake, and fix it yourself. Coquille checks your writing on this Mac, with no account and nothing sent to a server.")
+        TourKeyRows(rows: [(Bundle.main.versionAndBuild, "Version"), ("Offline", "No account needed")])
+        #else
+        TourBody("Write in French, see each mistake, and fix it yourself. Version \(Bundle.main.versionAndBuild).")
+        #endif
+    }
+
+    /// What Coquille is built on, each with its license.
+    @ViewBuilder
+    private var creditsPage: some View {
+        TourTitle("Built on good work.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                credit("Quiver", link: "https://waynewbishop.github.io/quiver", "Spelling suggestions, the part-of-speech layer, the gender of unknown nouns and phrasebook search. Apache License 2.0.")
+                credit("Lexique 3.83", link: "http://www.lexique.org", "The French word list behind spelling, gender and conjugation. By Boris New and Christophe Pallier. CC BY-SA 4.0.")
+                credit("Universal Dependencies", "The French GSD, Rhapsodie and ParisStories treebanks behind the part-of-speech models and the verb preposition list. CC BY-SA 4.0.")
+                credit("Cormorant Garamond", link: "https://github.com/CatharsisFonts/Cormorant", "The italic of painting titles, the calendar and postcards. By Christian Thalmann. SIL Open Font License 1.1.")
+                credit("Paintings", "Made for Coquille, in the style of Monet and Cézanne.")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.tint)
-            .font(.system(size: isCompact ? 16 : 13, weight: .medium))
-            Text("© 2026 Wayne W Bishop. All rights reserved.")
-                .font(.cormorant(fixed: isCompact ? 17 : 15, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.top, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .multilineTextAlignment(.center)
-        .padding(EdgeInsets(top: 0, leading: 40, bottom: 22, trailing: 40))
+        .scrollBounceBehavior(.basedOnSize)
+        #if os(macOS)
+        .padding(.top, 14)
+        #endif
+    }
+
+    /// One credit: its name, linked to its site when it has one, then what it does and its license.
+    private func credit(_ name: String, link: String? = nil, _ detail: String) -> some View {
+        var title = AttributedString(name)
+        title.font = .plexSans(14, weight: .medium, relativeTo: .callout)
+        title.foregroundColor = link == nil ? .primary : .brand
+        if let link, let url = URL(string: link) {
+            title.link = url
+        }
+        var rest = AttributedString(" · " + detail)
+        rest.foregroundColor = .secondary
+        return Text(title + rest)
+            .font(.plexSans(14, relativeTo: .callout))
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Where the learner's writing goes, which is nowhere but this device.
+    @ViewBuilder
+    private var privacyPage: some View {
+        Text(french("Votre français reste chez vous."))
+            #if os(macOS)
+            .font(.plexSans(28, weight: .medium, relativeTo: .largeTitle))
+            .padding(.top, 10)
+            #else
+            .font(.plexSans(26, weight: .medium, relativeTo: .largeTitle))
+            #endif
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+        #if os(macOS)
+        TourBody("Your journal and your stats stay on this device, and Coquille doesn't sync them. The checker, Explain, translation and French playback all run here. Nothing you write is sent to a server.")
+        TourKeyRows(rows: [("0", "Accounts"), ("None", "Ads or tracking")])
+        #else
+        TourBody("Your journal stays on this device. Checking, translation and playback run here. No account, no ads, no tracking.")
+        #endif
+    }
+
+    /// The copyright, and on the Mac a Done button that closes the window.
+    private var footer: some View {
+        HStack(spacing: 10) {
+            #if os(macOS)
+            copyright
+            Spacer()
+            Button("Done") { dismiss() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+            #else
+            copyright
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 14)
+            #endif
+        }
+    }
+
+    private var copyright: some View {
+        Text("© 2026 Wayne W Bishop. All rights reserved.")
+            .font(.cormorant(fixed: 15, weight: .medium))
+            .foregroundStyle(.secondary)
     }
 }
 
 /// The paintings as a stack of stamps: the top one lifts away every few seconds to show the next.
 private struct StampStack: View {
     @Binding var deck: ShuffleDeck
+    /// The top stamp's width.
+    var stampWidth: CGFloat = 300
+    /// The painting title's size under the top stamp.
+    var titleSize: CGFloat = 24
 
     /// How long each stamp stays on top.
     private let interval = Duration.seconds(4)
@@ -116,7 +203,7 @@ private struct StampStack: View {
             // Only the top three are views, so only three images are ever loaded.
             ForEach(Array(deck.upcoming.prefix(3).enumerated()), id: \.element) { place, index in
                 let p = placement(place)
-                PaintingStamp(tableau: paintings[index], width: 300, tilt: p.angle, titleSize: 24)
+                PaintingStamp(tableau: paintings[index], width: stampWidth, tilt: p.angle, titleSize: titleSize)
                     .offset(x: p.x, y: p.y)
                     .opacity(p.opacity)
                     .zIndex(Double(3 - place))
@@ -171,85 +258,6 @@ private func french(_ string: String) -> AttributedString {
     var text = AttributedString(string)
     text.languageIdentifier = "fr"
     return text
-}
-
-/// The shared frame of the Acknowledgments and Privacy pages: the back link and title,
-/// then the page's text, scrolling when it's longer than the panel.
-private struct AboutSubpage<Content: View>: View {
-    let title: String
-    let isCompact: Bool
-    let back: () -> Void
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button("‹ Coquille", action: back)
-                .buttonStyle(.plain)
-                .foregroundStyle(.tint)
-                .font(.system(size: isCompact ? 16 : 13, weight: .medium))
-            Text(title)
-                .font(.system(size: isCompact ? 24 : 20, weight: .semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.top, 28)
-            ScrollView {
-                VStack(spacing: 12) {
-                    content
-                }
-                .multilineTextAlignment(.center)
-                .font(.cormorant(fixed: isCompact ? 17 : 15, weight: .medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .padding(EdgeInsets(top: 10, leading: 36, bottom: 28, trailing: 36))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-/// What Coquille is built on, each with its license.
-private struct AcknowledgmentsPage: View {
-    let isCompact: Bool
-    let back: () -> Void
-
-    var body: some View {
-        AboutSubpage(title: "Acknowledgments", isCompact: isCompact, back: back) {
-            credit("Quiver.", link: "https://waynewbishop.github.io/quiver", "The machine learning behind spelling suggestions, the part-of-speech layer, the gender of unknown nouns and phrasebook search. Apache License 2.0.")
-            credit("Lexique 3.83.", link: "http://www.lexique.org", "The French word list behind spelling, gender and conjugation. By Boris New and Christophe Pallier. CC BY-SA 4.0.")
-            credit("Universal Dependencies.", "The French GSD, Rhapsodie and ParisStories treebanks, used to build the part-of-speech models and the verb preposition list. CC BY-SA 4.0.")
-            credit("Paintings.", "Made for Coquille, in the style of Monet and Cézanne.")
-            credit("Cormorant Garamond.", link: "https://github.com/CatharsisFonts/Cormorant", "The italic of painting titles, the calendar and postcards. By Christian Thalmann. SIL Open Font License 1.1.")
-            Text(french("Merci."))
-                .font(.cormorant(fixed: isCompact ? 24 : 21))
-                .padding(.top, 8)
-        }
-    }
-
-    /// One credit: its name in bold, linked to its site when it has one, then what it does and its license, in the italic of the tagline.
-    private func credit(_ name: String, link: String? = nil, _ detail: String) -> some View {
-        var title = AttributedString(name)
-        title.font = .cormorant(fixed: isCompact ? 17 : 15, weight: .semibold)
-        if let link, let url = URL(string: link) {
-            title.link = url
-        }
-        return Text(title + AttributedString(" " + detail))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// Where the learner's writing goes, which is nowhere but this device.
-private struct PrivacyPage: View {
-    let isCompact: Bool
-    let back: () -> Void
-
-    var body: some View {
-        AboutSubpage(title: "Privacy", isCompact: isCompact, back: back) {
-            Text(french("Votre français reste chez vous."))
-                .font(.cormorant(fixed: isCompact ? 22 : 18))
-            Text("Your journal and your stats stay on this device. Coquille doesn't sync them.")
-            Text("The checker, Explain, the English translation and French playback all run on the device. Nothing you write is sent to a server.")
-            Text("Coquille has no account, no ads and no tracking.")
-        }
-    }
 }
 
 extension Bundle {

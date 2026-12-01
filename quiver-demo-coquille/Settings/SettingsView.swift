@@ -155,7 +155,7 @@ struct SettingsView: View {
         #if !os(macOS)
         .sheet(isPresented: $isShowingAbout) {
             AboutView()
-                .presentationSizing(.fitted)
+                .presentationSizing(.page)
         }
         #endif
     }
