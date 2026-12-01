@@ -129,9 +129,11 @@ enum Markdown {
     /// `translation` with the headings, list markers and whole-line emphasis of the lines
     /// it was translated from, line for line.
     ///
-    /// Emphasis on a few words inside a line can't follow them, since translating moves
-    /// words around, so only emphasis over a whole line carries over. When the translation
-    /// doesn't have one line for each source line, it's returned untouched as plain text.
+    /// Emphasis on a few words inside a line travels through the translator, which keeps the
+    /// asterisks around the matching English words (see `translatable(_:)`). Asterisks it
+    /// leaves unpaired are dropped. A line that lost all of its emphasis falls back to
+    /// `spanTranslations`, each phrase translated alone and found again as whole words.
+    /// When the translation doesn't have one line for each source line, it's returned untouched.
     static func restyled(_ translation: String, like lines: [Line], spanTranslations: [[String]] = []) -> String {
         let translated = translation.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         guard translated.count == lines.count,
@@ -140,8 +142,11 @@ enum Markdown {
             let (line, english) = pair
             var words = english.trimmingCharacters(in: .whitespaces)
             guard !words.isEmpty else { return "" }
-            if !line.spans.isEmpty, index < spanTranslations.count {
-                words = emphasizing(words, phrases: spanTranslations[index], like: line.spans)
+            if !line.spans.isEmpty {
+                words = carried(words, like: line)
+                if !hasEmphasis(words), index < spanTranslations.count {
+                    words = emphasizing(words, phrases: spanTranslations[index], like: line.spans)
+                }
             }
             let emphasized = switch line.emphasis {
             case .bold: "**\(words)**"
@@ -156,6 +161,46 @@ enum Markdown {
             }
             return marker + emphasized
         }.joined(separator: "\n")
+    }
+
+    /// A line's words as they go to the translator: without the heading, list marker or
+    /// whole-line emphasis, which `restyled` puts back, but with the asterisks around
+    /// emphasized words kept, so the translator carries them to the matching English words.
+    ///
+    /// Translating the emphasized words alone isn't reliable: out of context, "longue" comes
+    /// back as "in the end" and "beau" as "handsome", so they're never found in the sentence.
+    static func translatable(_ line: Line) -> String {
+        var characters = Array(line.text)
+        for span in line.spans.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            let symbol = Array(span.kind == .bold ? "**" : "*")
+            characters.insert(contentsOf: symbol, at: span.range.upperBound)
+            characters.insert(contentsOf: symbol, at: span.range.lowerBound)
+        }
+        return String(characters)
+    }
+
+    /// The offsets of the lines whose emphasized words came back from the translator with
+    /// none of their emphasis, so their phrases need translating on their own.
+    static func linesMissingEmphasis(in translation: String, like lines: [Line]) -> [Int] {
+        let translated = translation.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        guard translated.count == lines.count else { return [] }
+        return lines.indices.filter { index in
+            !lines[index].spans.isEmpty && !hasEmphasis(carried(String(translated[index]), like: lines[index]))
+        }
+    }
+
+    /// `english` with any asterisk that doesn't pair up as emphasis taken out, unless the
+    /// French line has an asterisk of its own, as in "5 * 3".
+    private static func carried(_ english: String, like line: Line) -> String {
+        guard !line.text.contains("*") else { return english }
+        let characters = Array(english)
+        let paired = Set(emphasisPairs(in: characters, from: 0).flatMap { Array($0.open) + Array($0.close) })
+        return String(characters.indices.filter { characters[$0] != "*" || paired.contains($0) }.map { characters[$0] })
+    }
+
+    /// Whether `english` has at least one pair of emphasis asterisks.
+    private static func hasEmphasis(_ english: String) -> Bool {
+        !emphasisPairs(in: Array(english), from: 0).isEmpty
     }
 
     /// `english` with each translated phrase wrapped in its emphasis symbols, wherever the

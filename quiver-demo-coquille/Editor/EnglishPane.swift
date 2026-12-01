@@ -88,7 +88,7 @@ struct EnglishPane: View {
                 let lower = characters.index(characters.startIndex, offsetBy: offset + span.range.lowerBound)
                 let upper = characters.index(characters.startIndex, offsetBy: offset + span.range.upperBound)
                 piece[lower..<upper].font = switch span.kind {
-                case .bold: systemFont(size, weight: .bold)
+                case .bold: systemFont(size * scale, weight: .bold)
                 case .italic: font.italic()
                 }
             }

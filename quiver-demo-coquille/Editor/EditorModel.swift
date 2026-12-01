@@ -913,25 +913,23 @@ final class EditorModel {
             return
         }
         let current = plainText
-        // Each line goes to the translator without its Markdown, which comes back on
-        // the matching English line.
+        // Each line goes to the translator without its layout Markdown, which comes back on
+        // the matching English line. Emphasis on a few words goes along with them.
         let lines = Notes.removed(current)
             .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             .map { Markdown.line(String($0)) }
-        let source = lines.map(\.text).joined(separator: "\n")
+        let source = lines.map(Markdown.translatable).joined(separator: "\n")
         english = .translating
         translationTask = Task {
             do {
                 let translated = try await translator.translate(source)
-                // Emphasized words inside a line are translated on their own, so the English
-                // can find them again and carry their emphasis over.
-                var spanTranslations: [[String]] = []
-                for line in lines {
-                    var each: [String] = []
-                    for phrase in Markdown.phrases(in: line) {
-                        each.append((try? await translator.translate(phrase)) ?? "")
+                // A line whose emphasis didn't survive translation gets its emphasized words
+                // translated on their own, to find them again in the English.
+                var spanTranslations: [[String]] = Array(repeating: [], count: lines.count)
+                for index in Markdown.linesMissingEmphasis(in: translated, like: lines) {
+                    for phrase in Markdown.phrases(in: lines[index]) {
+                        spanTranslations[index].append((try? await translator.translate(phrase)) ?? "")
                     }
-                    spanTranslations.append(each)
                 }
                 guard !Task.isCancelled, current == plainText else { return }
                 english = .translated(Markdown.restyled(translated, like: lines, spanTranslations: spanTranslations))

@@ -102,6 +102,38 @@ final class MarkdownTests: XCTestCase {
         )
     }
 
+    // The translator sees the asterisks around emphasized words, and only those.
+    func testTranslatableKeepsInlineEmphasisOnly() {
+        XCTAssertEqual(Markdown.translatable(Markdown.line("C'était une **longue** journée.")), "C'était une **longue** journée.")
+        XCTAssertEqual(Markdown.translatable(Markdown.line("- Il fait **beau** et *chaud*.")), "Il fait **beau** et *chaud*.")
+        XCTAssertEqual(Markdown.translatable(Markdown.line("## **Lundi 9 novembre**")), "Lundi 9 novembre")
+        XCTAssertEqual(Markdown.translatable(Markdown.line("5 * 3 = 15")), "5 * 3 = 15")
+    }
+
+    // Emphasis the translator carried over is kept, with the line's layout put back.
+    func testRestyledKeepsEmphasisTheTranslatorCarried() {
+        let lines = ["C'était une **longue** journée.", "- Il fait **beau** et *chaud*."].map(Markdown.line)
+        let english = "It was a **long** day.\nIt's **nice** and *warm*."
+        XCTAssertEqual(Markdown.restyled(english, like: lines), "It was a **long** day.\n- It's **nice** and *warm*.")
+        XCTAssertTrue(Markdown.linesMissingEmphasis(in: english, like: lines).isEmpty)
+    }
+
+    // An asterisk the translator left unpaired is dropped, unless the French had one too.
+    func testRestyledDropsStrayAsterisks() {
+        let lines = ["J'ai une pomme **rouge** et une poire *verte*."].map(Markdown.line)
+        XCTAssertEqual(
+            Markdown.restyled("I have a **red** apple and a *green pear.", like: lines),
+            "I have a **red** apple and a green pear."
+        )
+    }
+
+    // Only lines that lost all their emphasis need their phrases translated alone.
+    func testLinesMissingEmphasis() {
+        let lines = ["Il fait **beau**.", "Il pleut.", "Il fait *très* froid."].map(Markdown.line)
+        let english = "It's nice.\nIt's raining.\nIt's *very* cold."
+        XCTAssertEqual(Markdown.linesMissingEmphasis(in: english, like: lines), [0])
+    }
+
     // Emphasized words found again in the English get their symbols back, as whole words only.
     func testRestyledCarriesEmphasisInsideALine() {
         let lines = ["**Ce matin**, j’étais photographe.", "Il fait *très* beau, c’est every day."].map(Markdown.line)
@@ -175,10 +207,36 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(english, "**Monday, November 9**\n\n- It's raining.")
     }
 
-    // Bold on a few words is translated on its own, then found again in the English line.
+    // Bold on a few words goes to the translator with its asterisks, which come back in the English.
     func testEnglishCarriesBoldInsideALine() async throws {
         let translator = LineTranslator(english: [
-            "Ce matin, il pleut.": "This morning, it's raining.",
+            "C'était une **longue** journée.": "It was a **long** day.",
+        ])
+        let pack = try LanguagePack.french()
+        let linter = Linter(spellChecker: SilentSpellChecker(), grammar: pack.grammar, lexicon: pack.lexicon, explanations: pack.explanations)
+        let model = EditorModel(stats: StatsStore(fileURL: nil), journal: nil, linter: linter, translator: translator)
+        model.text = AttributedString("C'était une **longue** journée.")
+        model.textDidChange()
+        model.lintNow()
+        XCTAssertFalse(model.isLocked, "The French should be clean: \(model.blockingIssues.map(\.original))")
+
+        model.isEnglishOn = true
+        for _ in 0..<200 {
+            guard case .translating = model.english else { break }
+            await Task.yield()
+        }
+        guard case .translated(let english) = model.english else {
+            return XCTFail("Expected English, got \(model.english)")
+        }
+        XCTAssertEqual(english, "It was a **long** day.")
+        XCTAssertEqual(translator.sources, ["C'était une **longue** journée."], "No phrase should be translated alone")
+    }
+
+    // When the translator drops the asterisks, the bold words are translated on their own
+    // and found again in the English line.
+    func testEnglishFallsBackToPhrasesWhenEmphasisIsLost() async throws {
+        let translator = LineTranslator(english: [
+            "**Ce matin**, il pleut.": "This morning, it's raining.",
             "Ce matin": "This morning",
         ])
         let pack = try LanguagePack.french()
