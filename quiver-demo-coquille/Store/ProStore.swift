@@ -146,8 +146,10 @@ final class ProStore {
             if match?.state == .inGracePeriod || match?.state == .inBillingRetryPeriod {
                 return .billingProblem
             }
-            if entitlement.offer?.type == .introductory { return .trial(ends: end) }
+            // Cancelled comes before trial: a cancelled trial won't charge, so it must not
+            // say "Cancel before…".
             if match?.renewal?.willAutoRenew == false { return .cancelledButActive(expires: end) }
+            if entitlement.offer?.type == .introductory { return .trial(ends: end) }
             return .renewing(renews: end)
         }
 

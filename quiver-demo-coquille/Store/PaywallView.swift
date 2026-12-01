@@ -41,6 +41,15 @@ struct PaywallView: View {
             .onInAppPurchaseCompletion { _, result in
                 await finished(result)
             }
+            // The Restore button above is StoreKit's own, so nothing of ours runs after it.
+            // Reading the state again on each status change catches a restore, and Pro
+            // turning on, by purchase or restore, closes the paywall.
+            .subscriptionStatusTask(for: ProductIDs.groupID) { _ in
+                await store.refresh()
+            }
+            .onChange(of: store.hasPro) { _, hasPro in
+                if hasPro { dismiss() }
+            }
             .alert("The purchase couldn't be completed", isPresented: showsPurchaseFailure) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -62,13 +71,12 @@ struct PaywallView: View {
 
     /// Handles a finished purchase. Giving a completion handler replaces StoreKit's own
     /// handling, so this verifies and finishes the transaction, says when a purchase fails,
-    /// and notes one that is pending. Pro closes the paywall.
+    /// and notes one that is pending. Pro turning on closes the paywall, through `onChange`.
     private func finished(_ result: Result<Product.PurchaseResult, any Error>) async {
         switch result {
         case .success(.success(let verification)):
             do {
                 try await store.handle(verification)
-                if store.hasPro { dismiss() }
             } catch {
                 purchaseFailure = error.localizedDescription
             }

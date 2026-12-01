@@ -26,6 +26,8 @@ struct ProPresentations {
     var showsRedeem = false
     /// Why Restore Purchases failed, for the alert.
     var restoreFailure: String?
+    /// What a finished Restore Purchases found, for the confirmation.
+    var restoreResult: String?
 }
 
 /// The top section of Settings: the learner's plan and what it allows, one layout per
@@ -121,6 +123,9 @@ struct ProSection: View {
             Task {
                 do {
                     try await store.restore()
+                    presentations.restoreResult = store.hasPro
+                        ? "Coquille Pro is active on this device."
+                        : "No Coquille Pro purchase was found for this Apple Account."
                 } catch {
                     presentations.restoreFailure = error.localizedDescription
                 }
@@ -175,7 +180,8 @@ private struct EntryMeter: View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent("Journal Entries", value: allowance.summary)
             if !allowance.isFull {
-                ProgressView(value: Double(allowance.savedCount), total: Double(allowance.limit))
+                // The bar shows slots left, so it empties as the label counts down.
+                ProgressView(value: Double(allowance.slotsLeft), total: Double(allowance.limit))
                     .tint(.accentColor)
                     .accessibilityHidden(true)
             }
@@ -213,9 +219,18 @@ private struct ProPresentationsModifier: ViewModifier {
             } message: {
                 Text(presentations.restoreFailure ?? "")
             }
+            .alert("Restore Purchases", isPresented: showsRestoreResult) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(presentations.restoreResult ?? "")
+            }
     }
 
     private var showsRestoreFailure: Binding<Bool> {
         Binding(get: { presentations.restoreFailure != nil }, set: { if !$0 { presentations.restoreFailure = nil } })
+    }
+
+    private var showsRestoreResult: Binding<Bool> {
+        Binding(get: { presentations.restoreResult != nil }, set: { if !$0 { presentations.restoreResult = nil } })
     }
 }
