@@ -189,21 +189,21 @@ struct MonthMosaicView: View {
                 .foregroundStyle(Color.brand)
             HStack(alignment: .firstTextBaseline) {
                 // Tapping the month brings the calendar back to this month after browsing.
-                Button {
-                    month = .now
-                } label: {
-                    Text(frenchText(summary.frenchTitle()))
-                        .font(.paintingTitle(.largeTitle))
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                // On this month it's plain text, since a disabled button would draw it dimmed.
+                if isThisMonth {
+                    monthTitle(summary)
+                } else {
+                    Button {
+                        month = .now
+                    } label: {
+                        monthTitle(summary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Goes back to this month")
+                    #if os(macOS)
+                    .help("Go back to this month")
+                    #endif
                 }
-                .buttonStyle(.plain)
-                .disabled(isThisMonth)
-                .accessibilityHint(isThisMonth ? "" : "Goes back to this month")
-                #if os(macOS)
-                .help(isThisMonth ? "" : "Go back to this month")
-                #endif
                 Spacer(minLength: 8)
                 Button("Previous month", systemImage: "chevron.left") { step(-1) }
                     .disabled(monthStart <= range.lowerBound)
@@ -216,6 +216,15 @@ struct MonthMosaicView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// The month in French, as the header shows it whether or not it can be tapped.
+    private func monthTitle(_ summary: MonthSummary) -> some View {
+        Text(frenchText(summary.frenchTitle()))
+            .font(.paintingTitle(.largeTitle))
+            .foregroundStyle(Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     /// What a painting cell, a dot and a stacked day mean.
@@ -272,15 +281,20 @@ struct MosaicGrid: View {
     /// The day whose entries are listed, while its list is up.
     @State private var listedDay: Int?
 
+    /// The weekday letters with string IDs, since "M" appears twice.
+    private static let weekdayHeaders = MonthSummary.weekdayInitials.enumerated().map { (id: "weekday-\($0.offset)", initial: $0.element) }
+
+    /// The grid's three lists share one ID space, so the weekday letters and the blanks
+    /// take string IDs that can't collide with the day numbers.
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 5) {
-            ForEach(Array(MonthSummary.weekdayInitials.enumerated()), id: \.offset) { _, initial in
-                Text(initial)
+            ForEach(Self.weekdayHeaders, id: \.id) { header in
+                Text(header.initial)
                     .font(.plexMono(11, relativeTo: .caption2))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
-            ForEach(0..<summary.leadingBlanks, id: \.self) { _ in
+            ForEach((0..<summary.leadingBlanks).map { "blank-\($0)" }, id: \.self) { _ in
                 Color.clear.aspectRatio(1, contentMode: .fit)
             }
             ForEach(summary.days) { day in

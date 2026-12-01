@@ -48,6 +48,8 @@ struct SettingsView: View {
     /// the Form, since a presentation modifier on a Section is copied onto every row.
     @State private var showsBackUp = false
     @State private var showsRestorePicker = false
+    /// The Pro section's paywall, subscription sheets and alert, presented from the Form too.
+    @State private var proPresentations = ProPresentations()
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
@@ -85,7 +87,7 @@ struct SettingsView: View {
 
     private var form: some View {
         Form {
-            ProSection(store: pro, journal: journal)
+            ProSection(store: pro, journal: journal, presentations: $proPresentations)
 
             Section("General") {
                 Picker("Appearance", selection: $appearance) {
@@ -149,6 +151,7 @@ struct SettingsView: View {
                 .tint(.brand)
         }
         .journalRestore(journal, isPicking: $showsRestorePicker)
+        .proPresentations($proPresentations, store: pro)
         #if !os(macOS)
         .sheet(isPresented: $isShowingAbout) {
             AboutView()

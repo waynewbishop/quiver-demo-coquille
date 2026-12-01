@@ -40,9 +40,10 @@ struct EntryAllowance: Equatable {
     /// Whether the learner has more saved entries than the free plan keeps.
     var isOver: Bool { savedCount > limit }
 
-    /// The line the Settings meter shows, such as "3 of 7 left" or "12 saved · 0 of 7 left".
+    /// The line the Settings meter shows: "3 of 7 left", or "Limit reached" once no slot is
+    /// left, with no count, since the learner's own total isn't something to track.
     var summary: String {
-        isOver ? "\(savedCount) saved · 0 of \(limit) left" : "\(slotsLeft) of \(limit) left"
+        isFull ? "Limit reached" : "\(slotsLeft) of \(limit) left"
     }
 
     /// Whether a new entry may be created, given Pro: Pro always may, Free needs a slot.

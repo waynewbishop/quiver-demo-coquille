@@ -14,20 +14,30 @@
 import StoreKit
 import SwiftUI
 
+/// What the Pro section can put on screen: the paywall, subscription management, offer
+/// code redemption and the Restore Purchases alert.
+///
+/// Settings presents all four from its `Form` with `proPresentations(_:store:)`, since a
+/// presentation modifier on a `Section` is copied onto every row, and the copies fight
+/// over one flag: the paywall opened and closed at once.
+struct ProPresentations {
+    var showsPaywall = false
+    var showsManage = false
+    var showsRedeem = false
+    /// Why Restore Purchases failed, for the alert.
+    var restoreFailure: String?
+}
+
 /// The top section of Settings: the learner's plan and what it allows, one layout per
 /// state `ProStore` publishes.
 struct ProSection: View {
 
     let store: ProStore
     let journal: Journal
-    @State private var showsPaywall = false
-    @State private var showsManage = false
-    @State private var showsRedeem = false
+    @Binding var presentations: ProPresentations
     #if os(macOS)
     @Environment(\.openURL) private var openURL
     #endif
-    /// Why Restore Purchases failed, for the alert.
-    @State private var restoreFailure: String?
 
     var body: some View {
         Section {
@@ -36,19 +46,6 @@ struct ProSection: View {
             Text("Coquille Pro")
         } footer: {
             Text(footer)
-        }
-        .sheet(isPresented: $showsPaywall) {
-            PaywallView(store: store)
-                .tint(.brand)
-        }
-        #if !os(macOS)
-        .manageSubscriptionsSheet(isPresented: $showsManage, subscriptionGroupID: ProductIDs.groupID)
-        #endif
-        .offerCodeRedemption(options: [], isPresented: $showsRedeem) { _ in }
-        .alert("Purchases couldn't be restored", isPresented: showsRestoreFailure) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(restoreFailure ?? "")
         }
     }
 
@@ -98,10 +95,10 @@ struct ProSection: View {
         EntryMeter(allowance: EntryAllowance(savedCount: journal.entries.count))
         // The paywall shows the price and any trial the App Store offers this learner.
         Button("See Coquille Pro…") {
-            showsPaywall = true
+            presentations.showsPaywall = true
         }
         .fontWeight(.semibold)
-        Button("Redeem Code…") { showsRedeem = true }
+        Button("Redeem Code…") { presentations.showsRedeem = true }
         restoreButton
     }
 
@@ -115,7 +112,7 @@ struct ProSection: View {
         #if os(macOS)
         if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
         #else
-        showsManage = true
+        presentations.showsManage = true
         #endif
     }
 
@@ -125,14 +122,10 @@ struct ProSection: View {
                 do {
                     try await store.restore()
                 } catch {
-                    restoreFailure = error.localizedDescription
+                    presentations.restoreFailure = error.localizedDescription
                 }
             }
         }
-    }
-
-    private var showsRestoreFailure: Binding<Bool> {
-        Binding(get: { restoreFailure != nil }, set: { if !$0 { restoreFailure = nil } })
     }
 
     // MARK: - Text
@@ -144,7 +137,6 @@ struct ProSection: View {
 
     /// The line under the rows, which explains the state.
     private var footer: String {
-        let count = journal.entries.count
         switch store.access {
         case .trial(let ends):
             let date = dateText(ends)
@@ -157,15 +149,24 @@ struct ProSection: View {
             return "Pro stays on while Apple tries again. Update the payment method in your Apple Account to keep it."
         case .purchasePending:
             return "This purchase needs another step before Pro turns on, such as an approval. Pro turns on as soon as it's complete."
-        case .expired:
-            return "All \(count) entries stay yours to read, edit, export and delete. Saving a new entry needs Pro, or fewer than \(EntryAllowance.freeLimit) saved entries."
-        case .free:
-            return "Free keeps \(EntryAllowance.freeLimit) saved entries at a time; deleting one frees a slot."
+        case .free, .expired:
+            return freeFooter
         }
+    }
+
+    /// The Free and Pro-ended footer. It never repeats the learner's entry count: the
+    /// meter says whether a slot is left, and a restore already confirmed how many came back.
+    private var freeFooter: String {
+        let limit = EntryAllowance.freeLimit
+        if EntryAllowance(savedCount: journal.entries.count).isFull {
+            return "Free saves up to \(limit) entries. Every entry you have stays here to read, edit and export. Pro saves as many as you write."
+        }
+        return "Free saves up to \(limit) entries. Deleting one frees a slot."
     }
 }
 
-/// The free plan's entries meter: how many of the free slots are left, as a bar.
+/// The free plan's entries meter: how many of the free slots are left, as a bar, or
+/// "Limit reached" with no bar once none is left.
 private struct EntryMeter: View {
 
     let allowance: EntryAllowance
@@ -173,10 +174,48 @@ private struct EntryMeter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent("Journal Entries", value: allowance.summary)
-            ProgressView(value: Double(min(allowance.savedCount, allowance.limit)), total: Double(allowance.limit))
-                .tint(allowance.isFull ? .secondary : .accentColor)
-                .accessibilityHidden(true)
+            if !allowance.isFull {
+                ProgressView(value: Double(allowance.savedCount), total: Double(allowance.limit))
+                    .tint(.accentColor)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Presents what the Pro section asks for. Apply it once, to the Settings `Form`.
+    func proPresentations(_ presentations: Binding<ProPresentations>, store: ProStore) -> some View {
+        modifier(ProPresentationsModifier(presentations: presentations, store: store))
+    }
+}
+
+/// The paywall, subscription management, offer code redemption and restore alert, attached
+/// to a single view.
+private struct ProPresentationsModifier: ViewModifier {
+
+    @Binding var presentations: ProPresentations
+    let store: ProStore
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $presentations.showsPaywall) {
+                PaywallView(store: store)
+                    .tint(.brand)
+            }
+            #if !os(macOS)
+            .manageSubscriptionsSheet(isPresented: $presentations.showsManage, subscriptionGroupID: ProductIDs.groupID)
+            #endif
+            .offerCodeRedemption(options: [], isPresented: $presentations.showsRedeem) { _ in }
+            .alert("Purchases couldn't be restored", isPresented: showsRestoreFailure) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(presentations.restoreFailure ?? "")
+            }
+    }
+
+    private var showsRestoreFailure: Binding<Bool> {
+        Binding(get: { presentations.restoreFailure != nil }, set: { if !$0 { presentations.restoreFailure = nil } })
     }
 }

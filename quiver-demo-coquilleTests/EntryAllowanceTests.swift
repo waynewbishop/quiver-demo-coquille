@@ -42,7 +42,8 @@ final class EntryAllowanceTests: XCTestCase {
         let allowance = EntryAllowance(savedCount: 12)
         XCTAssertEqual(allowance.slotsLeft, 0)
         XCTAssertTrue(allowance.isOver)
-        XCTAssertEqual(allowance.summary, "12 saved · 0 of 7 left")
+        XCTAssertEqual(allowance.summary, "Limit reached")
+        XCTAssertEqual(EntryAllowance(savedCount: 7).summary, "Limit reached")
         XCTAssertEqual(EntryAllowance(savedCount: 3).summary, "4 of 7 left")
     }
 

@@ -19,17 +19,23 @@ import XCTest
 @MainActor
 final class QuotesTests: XCTestCase {
 
-    /// Reports "Joe" wherever it appears in the text it is given, so a test can tell
-    /// whether the checker was shown the quoted name.
+    /// Reports "Joe" and "supermarket" wherever they appear in the text it is given, so a
+    /// test can tell whether the checker was shown the quoted word.
     private struct NameSpellChecker: SpellChecker {
+        /// The words this checker treats as misspelled.
+        private let names = ["Joe", "supermarket"]
+
         func misspellings(in text: String) -> [Misspelling] {
             let characters = Array(text)
-            let name = Array("Joe")
-            return characters.indices.compactMap { index in
-                index + name.count <= characters.count && Array(characters[index..<(index + name.count)]) == name
-                    ? Misspelling(offset: index, word: "Joe", guesses: [])
-                    : nil
+            return names.flatMap { word in
+                let name = Array(word)
+                return characters.indices.compactMap { index in
+                    index + name.count <= characters.count && Array(characters[index..<(index + name.count)]) == name
+                        ? Misspelling(offset: index, word: word, guesses: [])
+                        : nil
+                }
             }
+            .sorted { $0.offset < $1.offset }
         }
     }
 
