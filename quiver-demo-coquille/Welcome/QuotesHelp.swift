@@ -54,7 +54,7 @@ struct QuotesHelp: View {
         #else
         NavigationStack {
             content
-                .navigationTitle("Quotes and Notes")
+                .navigationTitle("Help")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -75,7 +75,12 @@ struct QuotesHelp: View {
                 typing
                 closeReminder
             }
+            #if os(macOS)
             .padding(28)
+            #else
+            .padding(.horizontal, 20)
+            .padding(.vertical, 24)
+            #endif
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -123,26 +128,45 @@ struct QuotesHelp: View {
         }
     }
 
-    /// How to type « and » on each kind of keyboard.
+    /// How to type « and » on each kind of keyboard, the device in hand first.
     private var typing: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel(text: "TYPING « »")
-            HelpCard {
-                Text("On a Mac")
-                    .font(.plexSans(15, weight: .medium, relativeTo: .headline))
-                Text("Option-\\ types «, and Option-Shift-\\ types ». These are for a U.S. keyboard layout.")
-                    .font(.plexSans(14, relativeTo: .callout))
-                    .fixedSize(horizontal: false, vertical: true)
-                Divider()
-                Text("On iPhone or iPad")
-                    .font(.plexSans(15, weight: .medium, relativeTo: .headline))
-                Text("Tap 123, then touch and hold the double-quote key. Slide to « or » and let go. The choices can vary by keyboard layout.")
-                    .font(.plexSans(14, relativeTo: .callout))
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Ordinary double quotes work the same way.")
-                    .font(.plexSans(13, relativeTo: .footnote))
-                    .foregroundStyle(.secondary)
-            }
+            #if os(macOS)
+            macTyping
+            touchTyping
+            #else
+            touchTyping
+            macTyping
+            #endif
+        }
+    }
+
+    /// The Mac shortcuts.
+    private var macTyping: some View {
+        HelpCard {
+            Text("Typing « » on a Mac")
+                .font(.plexSans(15, weight: .medium, relativeTo: .headline))
+            Text("Option-\\ types «, and Option-Shift-\\ types ».")
+                .font(.plexSans(14, relativeTo: .callout))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("These are for a U.S. keyboard layout.")
+                .font(.plexSans(13, relativeTo: .footnote))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The press-and-hold gesture on iPhone and iPad.
+    private var touchTyping: some View {
+        HelpCard {
+            Text("Typing « » on iPhone or iPad")
+                .font(.plexSans(15, weight: .medium, relativeTo: .headline))
+            Text("Tap 123, then touch and hold the double-quote key. Slide to « or » and let go.")
+                .font(.plexSans(14, relativeTo: .callout))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("The choices can vary by keyboard layout. Ordinary double quotes work the same way.")
+                .font(.plexSans(13, relativeTo: .footnote))
+                .foregroundStyle(.secondary)
         }
     }
 

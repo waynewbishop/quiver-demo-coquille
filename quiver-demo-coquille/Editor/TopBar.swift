@@ -149,13 +149,13 @@ struct MoreMenuItems: View {
                 hideKeyboard()
                 showsProgress = true
             }
-            Button("Settings", systemImage: "gear") {
-                hideKeyboard()
-                showsSettings = true
-            }
             Button("Quotes and Notes", systemImage: "quote.opening") {
                 hideKeyboard()
                 showQuotesHelp()
+            }
+            Button("Settings", systemImage: "gear") {
+                hideKeyboard()
+                showsSettings = true
             }
         }
     }
