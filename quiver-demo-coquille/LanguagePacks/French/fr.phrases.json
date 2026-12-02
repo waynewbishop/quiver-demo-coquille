@@ -169,6 +169,13 @@
     "register": "tu"
   },
   {
+    "situation": "greetings",
+    "french": "À plus !",
+    "english": "See you later!",
+    "register": "tu",
+    "note": "Casual, for friends and family; with strangers, say au revoir."
+  },
+  {
     "situation": "politeness",
     "french": "S'il vous plaît.",
     "english": "Please.",
@@ -313,6 +320,12 @@
     "situation": "politeness",
     "french": "Je peux vous aider à porter ça ?",
     "english": "Can I help you carry that?",
+    "register": "vous"
+  },
+  {
+    "situation": "politeness",
+    "french": "Vous pouvez m'aider, s'il vous plaît ?",
+    "english": "Can you help me, please?",
     "register": "vous"
   },
   {
@@ -661,6 +674,72 @@
     "register": "either"
   },
   {
+    "situation": "smallTalk",
+    "french": "On y va ?",
+    "english": "Shall we go?",
+    "register": "either",
+    "note": "On is the everyday \"we\"."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Allons-y !",
+    "english": "Let's go!",
+    "register": "either"
+  },
+  {
+    "situation": "smallTalk",
+    "french": "C'est parti !",
+    "english": "Here we go!",
+    "register": "either"
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Ça marche !",
+    "english": "Sounds good!",
+    "register": "either",
+    "note": "It agrees to a plan; it has nothing to do with walking."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Pas mal, et toi ?",
+    "english": "Not bad, and you?",
+    "register": "tu",
+    "note": "Pas mal means pretty good."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Ça dépend du temps.",
+    "english": "It depends on the weather.",
+    "register": "either",
+    "note": "Dépendre takes de: du temps."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Allô, c'est moi !",
+    "english": "Hello, it's me!",
+    "register": "either",
+    "note": "Allô is only for the phone."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Comment dit-on ça en français ?",
+    "english": "How do you say that in French?",
+    "register": "either"
+  },
+  {
+    "situation": "smallTalk",
+    "french": "Je viens du Canada.",
+    "english": "I come from Canada.",
+    "register": "either",
+    "note": "Masculine countries take du."
+  },
+  {
+    "situation": "smallTalk",
+    "french": "C'était comment, ton week-end ?",
+    "english": "How was your weekend?",
+    "register": "tu"
+  },
+  {
     "situation": "today",
     "french": "Aujourd'hui, nous sommes mardi.",
     "english": "Today is Tuesday.",
@@ -989,6 +1068,13 @@
     "register": "either"
   },
   {
+    "situation": "weather",
+    "french": "Il a plu toute la journée.",
+    "english": "It rained all day.",
+    "register": "either",
+    "note": "Plu is the past of pleuvoir."
+  },
+  {
     "situation": "feelings",
     "french": "Je suis très content aujourd'hui.",
     "english": "I'm very happy today.",
@@ -1212,6 +1298,20 @@
     "french": "Reste tranquille, tout va bien.",
     "english": "Stay calm, everything's fine.",
     "register": "tu"
+  },
+  {
+    "situation": "feelings",
+    "french": "J'ai hâte de partir en vacances.",
+    "english": "I can't wait to go on vacation.",
+    "register": "either",
+    "note": "J'ai hâte de is followed by an infinitive."
+  },
+  {
+    "situation": "feelings",
+    "french": "J'ai une allergie aux noix.",
+    "english": "I'm allergic to nuts.",
+    "register": "either",
+    "note": "Allergie is feminine: une allergie."
   },
   {
     "situation": "clothing",
@@ -1650,6 +1750,26 @@
     "note": "Lui and elle stress who you mean."
   },
   {
+    "situation": "people",
+    "french": "Bon rétablissement !",
+    "english": "Get well soon!",
+    "register": "either"
+  },
+  {
+    "situation": "people",
+    "french": "On peut se tutoyer ?",
+    "english": "Can we use tu?",
+    "register": "either",
+    "note": "Ask before switching from vous to tu."
+  },
+  {
+    "situation": "people",
+    "french": "Je vais chercher mon fils à l'école.",
+    "english": "I'm going to pick up my son from school.",
+    "register": "either",
+    "note": "Aller chercher means to pick someone up."
+  },
+  {
     "situation": "home",
     "french": "J'habite dans un petit appartement.",
     "english": "I live in a small apartment.",
@@ -1898,6 +2018,33 @@
     "situation": "home",
     "french": "La cuisine est l'endroit que je préfère.",
     "english": "The kitchen is my favorite place.",
+    "register": "either"
+  },
+  {
+    "situation": "home",
+    "french": "J'ai besoin d'un parapluie.",
+    "english": "I need an umbrella.",
+    "register": "either",
+    "note": "Avoir besoin de is followed by a noun or a verb."
+  },
+  {
+    "situation": "home",
+    "french": "Je reçois beaucoup de messages.",
+    "english": "I get a lot of messages.",
+    "register": "either",
+    "note": "Present of recevoir: je reçois, with ç before o."
+  },
+  {
+    "situation": "home",
+    "french": "Le samedi, je fais les courses.",
+    "english": "On Saturdays, I do the shopping.",
+    "register": "either",
+    "note": "Le samedi means every Saturday."
+  },
+  {
+    "situation": "home",
+    "french": "Aujourd'hui, j'ai fait le ménage.",
+    "english": "Today, I did the housework.",
     "register": "either"
   },
   {
@@ -2165,6 +2312,12 @@
     "situation": "meals",
     "french": "J'aime surtout les fruits rouges.",
     "english": "I especially like red berries.",
+    "register": "either"
+  },
+  {
+    "situation": "meals",
+    "french": "Bon appétit !",
+    "english": "Enjoy your meal!",
     "register": "either"
   },
   {
@@ -2868,6 +3021,24 @@
     "register": "either"
   },
   {
+    "situation": "cafe",
+    "french": "Excusez-moi, c'est libre ?",
+    "english": "Excuse me, is this seat free?",
+    "register": "vous"
+  },
+  {
+    "situation": "cafe",
+    "french": "C'est tout, merci.",
+    "english": "That's all, thanks.",
+    "register": "either"
+  },
+  {
+    "situation": "cafe",
+    "french": "Un café sans sucre, s'il vous plaît.",
+    "english": "A coffee without sugar, please.",
+    "register": "either"
+  },
+  {
     "situation": "shopping",
     "french": "C'est combien ?",
     "english": "How much is it?",
@@ -3126,6 +3297,32 @@
     "english": "It's worth the price.",
     "register": "either",
     "note": "Valoir means to be worth."
+  },
+  {
+    "situation": "shopping",
+    "french": "Je veux acheter un cadeau pour mon fils.",
+    "english": "I want to buy a present for my son.",
+    "register": "either",
+    "note": "When asking someone for something, je voudrais is more polite."
+  },
+  {
+    "situation": "shopping",
+    "french": "Je vais payer en espèces.",
+    "english": "I'm going to pay in cash.",
+    "register": "either"
+  },
+  {
+    "situation": "shopping",
+    "french": "Ça fait vingt euros.",
+    "english": "That comes to twenty euros.",
+    "register": "either"
+  },
+  {
+    "situation": "shopping",
+    "french": "Cette veste ? Je la prends.",
+    "english": "This jacket? I'll take it.",
+    "register": "either",
+    "note": "La stands for veste, which is feminine."
   },
   {
     "situation": "directions",
@@ -3577,6 +3774,19 @@
     "french": "C'est dangereux de traverser ici.",
     "english": "It's dangerous to cross here.",
     "register": "either"
+  },
+  {
+    "situation": "travel",
+    "french": "Où est-ce que je peux me garer ?",
+    "english": "Where can I park?",
+    "register": "either"
+  },
+  {
+    "situation": "travel",
+    "french": "J'ai besoin d'essence.",
+    "english": "I need gas.",
+    "register": "either",
+    "note": "L'essence is gas for the car, not the gas in a stove."
   },
   {
     "situation": "journal",
@@ -4226,6 +4436,50 @@
     "situation": "journal",
     "french": "J'ai couvert le bébé avec une couverture.",
     "english": "I covered the baby with a blanket.",
+    "register": "either"
+  },
+  {
+    "situation": "journal",
+    "french": "Hier, j'ai vu un film avec ma femme.",
+    "english": "Yesterday, I saw a film with my wife.",
+    "register": "either"
+  },
+  {
+    "situation": "journal",
+    "french": "J'ai fini mes devoirs avant le dîner.",
+    "english": "I finished my homework before dinner.",
+    "register": "either"
+  },
+  {
+    "situation": "journal",
+    "french": "Samedi, j'ai visité un musée.",
+    "english": "On Saturday, I visited a museum.",
+    "register": "either",
+    "note": "Visiter is for places; for people, use rendre visite à."
+  },
+  {
+    "situation": "journal",
+    "french": "La vue était magnifique.",
+    "english": "The view was magnificent.",
+    "register": "either"
+  },
+  {
+    "situation": "journal",
+    "french": "Ce week-end, je ne suis allé nulle part.",
+    "english": "This weekend, I didn't go anywhere.",
+    "register": "either",
+    "note": "Nulle part takes the place of pas."
+  },
+  {
+    "situation": "journal",
+    "french": "L'été dernier, nous sommes allés à la plage.",
+    "english": "Last summer, we went to the beach.",
+    "register": "either"
+  },
+  {
+    "situation": "journal",
+    "french": "La semaine prochaine, je vais voir mes parents.",
+    "english": "Next week, I'm going to see my parents.",
     "register": "either"
   }
 ]
