@@ -92,7 +92,7 @@ final class MonthMosaicTests: XCTestCase {
             try entry(18, nil, name: "c", minute: 3),
         ])
         XCTAssertEqual(month.countsLine, "3 entries · 2 with a painting")
-        XCTAssertEqual(month.words, ["l’eau", "ensemble"])
+        XCTAssertEqual(month.words.map(\.word), ["l’eau", "ensemble"])
     }
 
     /// The counts line, the words once each in date order, and entries from other months left out.
@@ -104,7 +104,63 @@ final class MonthMosaicTests: XCTestCase {
             try entry(9, "Le parc"), try entry(3, "Le marché"), try entry(12, "Le parc"), try entry(8, nil), october,
         ])
         XCTAssertEqual(month.countsLine, "4 entries · 3 with a painting")
-        XCTAssertEqual(month.words, ["le marché", "le parc"])
+        XCTAssertEqual(month.words.map(\.word), ["le marché", "le parc"])
+    }
+
+    /// A painting's word counts as written only when its own entry has it; the painting alone doesn't.
+    func testWordsAreWrittenOnlyWhenInTheEntry() throws {
+        let written = Journal.Entry(url: URL(filePath: "/tmp/2026-11-3.txt"), date: try november(3),
+                                    modified: try november(3), title: nil,
+                                    text: "//: tableau Le parc\nJe marche dans le parc.")
+        let month = try summary([written, try entry(9, "Le marché")])
+        XCTAssertEqual(month.words, [
+            MonthSummary.PaintingWord(word: "le parc", isWritten: true),
+            MonthSummary.PaintingWord(word: "le marché", isWritten: false),
+        ])
+    }
+
+    /// A word repeated across the month is written when any of its entries has it.
+    func testARepeatedWordIsWrittenIfAnyEntryHasIt() throws {
+        let written = Journal.Entry(url: URL(filePath: "/tmp/2026-11-12.txt"), date: try november(12),
+                                    modified: try november(12), title: nil,
+                                    text: "//: tableau Le parc\nLe parc est calme.")
+        let month = try summary([try entry(9, "Le parc"), written])
+        XCTAssertEqual(month.words, [MonthSummary.PaintingWord(word: "le parc", isWritten: true)])
+    }
+
+    /// The match is exact: capitals and the apostrophe's shape don't matter; accents,
+    /// plurals, longer words and notes do.
+    func testWritesMatchesTheExactWord() {
+        XCTAssertTrue(MonthSummary.writes("la joie", in: "Quelle joie !"))
+        XCTAssertTrue(MonthSummary.writes("la joie", in: "Joie et soleil."))
+        XCTAssertTrue(MonthSummary.writes("l’eau", in: "Je bois de l'eau."))
+        XCTAssertTrue(MonthSummary.writes("l’eau", in: "L’eau est froide."))
+        XCTAssertTrue(MonthSummary.writes("le pont suspendu", in: "Le pont suspendu bouge."))
+        XCTAssertTrue(MonthSummary.writes("Noël", in: "Joyeux noël."))
+        XCTAssertFalse(MonthSummary.writes("la voiture", in: "Deux voitures."))
+        XCTAssertFalse(MonthSummary.writes("le parc", in: "Les parcs sont grands."))
+        XCTAssertFalse(MonthSummary.writes("le basket", in: "Le basket-ball."))
+        XCTAssertFalse(MonthSummary.writes("le thé", in: "Le the est chaud."))
+        XCTAssertFalse(MonthSummary.writes("la joie", in: "Je suis joyeux."))
+        XCTAssertFalse(MonthSummary.writes("le parc", in: "//: tableau Le parc\nBonjour."))
+        XCTAssertFalse(MonthSummary.writes("le parc", in: "Bonjour. /* le parc */"))
+    }
+
+    /// The entry's title counts too, in any capitals, and only with the exact word.
+    func testWritesSearchesTheTitle() {
+        XCTAssertTrue(MonthSummary.writes("la voiture", in: "Bonjour.", title: "La Voiture Rouge"))
+        XCTAssertTrue(MonthSummary.writes("la voiture", in: "Bonjour.", title: "VOITURE"))
+        XCTAssertFalse(MonthSummary.writes("la voiture", in: "Bonjour.", title: "Les voitures"))
+        XCTAssertFalse(MonthSummary.writes("la voiture", in: "Bonjour.", title: nil))
+    }
+
+    /// A title with the word makes the month's chip written.
+    func testATitleMakesTheWordWritten() throws {
+        let titled = Journal.Entry(url: URL(filePath: "/tmp/2026-11-4 Au parc.txt"), date: try november(4),
+                                   modified: try november(4), title: "Au parc",
+                                   text: "//: tableau Le parc\nBonjour.")
+        let month = try summary([titled])
+        XCTAssertEqual(month.words, [MonthSummary.PaintingWord(word: "le parc", isWritten: true)])
     }
 
     /// The calendar runs from the oldest entry's month to this month, or further to a future-dated entry.
