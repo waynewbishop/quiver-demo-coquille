@@ -522,7 +522,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishoppersonalteam.quiverdemocoquille;
+				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishop.coquille;
 				PRODUCT_MODULE_NAME = quiver_demo_coquille;
 				PRODUCT_NAME = Coquille;
 				REGISTER_APP_GROUPS = YES;
@@ -567,7 +567,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishoppersonalteam.quiverdemocoquille;
+				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishop.coquille;
 				PRODUCT_MODULE_NAME = quiver_demo_coquille;
 				PRODUCT_NAME = Coquille;
 				REGISTER_APP_GROUPS = YES;
@@ -610,7 +610,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishoppersonalteam.quiverdemocoquille.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishop.coquille.widgets;
 				PRODUCT_NAME = CoquilleWidgets;
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
@@ -649,7 +649,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishoppersonalteam.quiverdemocoquille.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.waynebishop.coquille.widgets;
 				PRODUCT_NAME = CoquilleWidgets;
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;

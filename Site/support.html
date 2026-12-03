@@ -19,10 +19,35 @@
 <h2>Beta interest</h2>
 <p><a href="https://www.linkedin.com/in/waynebishop/">Message Wayne Bishop on LinkedIn</a> to express interest in early testing.</p>
 <h2>Device requirements</h2>
-<p>The Explain feature requires Apple Intelligence. Translation uses Apple’s French language pack.</p>
+<p>Coquille needs iOS 27, iPadOS 27 or macOS 27. Explain needs Apple Intelligence, available and turned on. The English view needs Apple’s French–English language pack, which Coquille offers to download in Settings.</p>
+<h2>Frequently asked questions</h2>
+<h3>Does Coquille work on iPhone, iPad and Mac?</h3>
+<p>Yes. Coquille is one universal app that runs on iPhone, iPad and Mac. Each device keeps its own journal for now, and a backup made on one restores on another.</p>
+<h3>What is a “(recovered)” entry?</h3>
+<p>It comes from restoring a backup. When the backup holds an entry with the same name as one in your journal but different writing, Coquille keeps both: yours stays as it is, and the backup’s version is saved beside it as “(recovered)”. Open the two, keep the one you want, and delete the other. Restoring the same backup again won’t add another copy.</p>
+<h3>How do I back up my journal?</h3>
+<p>Open Settings, then choose Back Up Journal… under Journal Data. Coquille makes a ZIP file that you save wherever you like. Keep it outside Coquille, such as in iCloud Drive, so it survives deleting the app. To bring entries back, choose Restore from Backup…. Restoring adds what’s missing and never changes or removes an entry you already have. A backup holds your saved entries; unsaved drafts and progress stats aren’t included.</p>
+<h3>Does my journal sync between my devices?</h3>
+<p>Not yet. Sync is planned for a later update. For now, a backup made on one device restores on another, because the format is the same on iPhone, iPad and Mac.</p>
+<h3>What does the free plan include, and what does Pro add?</h3>
+<p>The free plan saves up to 7 journal entries, and deleting one frees a slot. It also shows your progress summary. Coquille Pro adds an unlimited journal, detailed progress (weak spots, tricky words and your corrections history) and sharing entries as postcards. Restoring a backup is always free, even past the free limit.</p>
+<h3>Does Coquille support other languages?</h3>
+<p>No. Coquille checks French only, and translation shows the English. Every rule, word list and model in the app is built for French, so it isn’t a setting that can be switched.</p>
+<h3>Can I use my own photos on a postcard?</h3>
+<p>No. Every postcard uses one of the paintings that come with Coquille, alongside your French. You can also include the English when a translation is available.</p>
+<h3>Why doesn’t Explain work on my device?</h3>
+<p>Explain needs Apple Intelligence. On a device without it, or with it turned off, the checker, translation and playback still work.</p>
+<h3>Does my writing leave my device?</h3>
+<p>Only when you send it. The checker, Explain, translation and playback all run on your device, and Coquille has no account, ads or tracking. Your writing can leave the device only when you share text or a postcard, or save a backup to a cloud location such as iCloud Drive. The <a href="privacy.html">privacy page</a> has the details.</p>
+<h3>How does machine learning work in Coquille?</h3>
+<p>Most of the checking is plain rules, because where French has a clear rule, a rule is exact. Machine learning steps in only where a rule can’t decide on its own, using small models built with <a href="https://github.com/waynewbishop/quiver">Quiver</a> that run on your device.</p>
+<p>Spelling suggestions are ranked by letter-pair matching, so a typo like “gentile” offers “gentille” first. Trained logistic regression models do two other jobs. They guess the gender of nouns the dictionary doesn’t know, from the word’s ending, such as -euse usually being feminine. And they settle words that can be read two ways, such as whether “la” is an article or a pronoun, by looking at the words around it.</p>
+<p>Each model has a confidence cutoff, set rule by rule. Below it, Coquille stays quiet, or for a mix-up like et and est, asks which word you meant instead of calling it an error. Like any checker, it can still miss a mistake or flag French that’s correct, so choose Ignore when you know you’re right. Explain is separate: it uses Apple Intelligence to point out phrases worth knowing in an entry that’s already correct.</p>
+<h3>How do I restore a purchase or cancel my subscription?</h3>
+<p>Open Settings and choose Restore Purchases. To cancel the free trial or the subscription, choose Manage Subscription…, or go to your Apple Account’s subscriptions. Cancel at least a day before the trial ends to avoid being charged.</p>
 <p><a href="./">Back to Coquille</a></p>
 </div>
 </main>
-<footer style="padding:40px 24px;background:#f4f7fd;color:#53627a;font-size:14px"><div style="max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px"><span>© 2026 Coquille</span><span style="display:flex;gap:18px"><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://waynewbishop.github.io/quiver/">Explore Quiver</a></span></div></footer>
+<footer style="padding:40px 24px;background:#f4f7fd;color:#53627a;font-size:14px"><div style="max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px"><span>© 2026 Coquille</span><span style="display:flex;gap:18px"><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms</a><a href="https://waynewbishop.github.io/quiver/">Explore Quiver</a></span></div></footer>
 </body>
 </html>

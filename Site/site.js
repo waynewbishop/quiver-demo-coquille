@@ -4,17 +4,23 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
-  // Hero: tap the underline to see the rule, then show the fix.
+  // Hero: tap the underline to see the rule, show the fix, then apply it, as in the app.
   var mistake = $("mistake");
   if (mistake) {
     var fixed = $("fixed"), hint = $("hint"), card = $("issue-card"), corrected = $("corrected");
     var dot = $("dot"), count = $("count");
+    var phrase = $("card-phrase"), fixRow = $("card-fix"), showFix = $("showfix"), applyFix = $("applyfix");
 
-    var render = function (open, isFixed) {
+    // Draws the example: card open or closed, fix revealed or not, sentence fixed or not.
+    var render = function (open, revealed, isFixed) {
       mistake.hidden = isFixed;
       fixed.hidden = !isFixed;
       hint.hidden = open || isFixed;
       card.hidden = !open || isFixed;
+      phrase.hidden = revealed;
+      fixRow.hidden = !revealed;
+      showFix.hidden = revealed;
+      applyFix.hidden = !revealed;
       corrected.hidden = !isFixed;
       mistake.setAttribute("aria-expanded", open ? "true" : "false");
       mistake.style.background = open ? "#fde3e1" : "transparent";
@@ -22,11 +28,12 @@
       count.textContent = isFixed ? "All clear" : "1 to look at";
     };
 
-    mistake.addEventListener("click", function () { render(true, false); });
-    $("ignore").addEventListener("click", function () { render(false, false); mistake.focus(); });
-    $("showfix").addEventListener("click", function () { render(false, true); $("reset").focus(); });
-    $("reset").addEventListener("click", function () { render(false, false); mistake.focus(); });
-    render(false, false);
+    mistake.addEventListener("click", function () { render(true, false, false); });
+    $("ignore").addEventListener("click", function () { render(false, false, false); mistake.focus(); });
+    showFix.addEventListener("click", function () { render(true, true, false); applyFix.focus(); });
+    applyFix.addEventListener("click", function () { render(false, false, true); $("reset").focus(); });
+    $("reset").addEventListener("click", function () { render(false, false, false); mistake.focus(); });
+    render(false, false, false);
   }
 
   // Phones: one app screen at a time.

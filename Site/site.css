@@ -28,6 +28,7 @@ nav[aria-label="Main navigation"] { position: sticky; top: 0; z-index: 9; backdr
 .info { min-height: 70vh; padding: 72px 24px; }
 .info h1 { font-size: clamp(38px, 6vw, 56px); letter-spacing: -.04em; line-height: 1.1; margin: 0 0 24px; }
 .info h2 { font-size: 26px; letter-spacing: -.02em; margin: 40px 0 8px; }
+.info h3 { font-size: 20px; letter-spacing: -.01em; margin: 28px 0 4px; }
 .info p { max-width: 690px; font-size: 18px; color: #53627a; }
 
 @media (max-width: 720px) {

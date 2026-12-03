@@ -95,7 +95,7 @@ struct PaywallView: View {
         Binding(get: { purchaseFailure != nil }, set: { if !$0 { purchaseFailure = nil } })
     }
 
-    /// The headline and the four things Pro adds.
+    /// The headline and the three things Pro adds.
     private var header: some View {
         VStack(spacing: 24) {
             VStack(spacing: 6) {
@@ -107,7 +107,6 @@ struct PaywallView: View {
             }
             VStack(alignment: .leading, spacing: 18) {
                 feature("doc.text", "Unlimited journal", "Save as many entries as you write.")
-                feature("icloud", "iCloud sync", "Your journal on iPhone, iPad and Mac. Progress stats stay on each device.")
                 feature("chart.bar", "Detailed progress", "Weak spots, tricky words and your corrections history.")
                 feature("rectangle.and.pencil.and.ellipsis", "Share as Postcard", "Send an entry with its painting.")
             }
