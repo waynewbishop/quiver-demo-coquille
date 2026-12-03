@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C0C00000000000000000000D /* CoquilleWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C0C000000000000000000002 /* CoquilleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0C00000000000000000000D /* CoquilleWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0C000000000000000000002 /* CoquilleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0C000000000000000000011 /* quiver-demo-coquille/Prompts/WritingPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C000000000000000000010 /* quiver-demo-coquille/Prompts/WritingPrompt.swift */; };
 		C0C000000000000000000013 /* quiver-demo-coquille/Prompts/PromptCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C000000000000000000012 /* quiver-demo-coquille/Prompts/PromptCatalog.swift */; };
 		C0C000000000000000000015 /* quiver-demo-coquille/Prompts/CoquilleRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C000000000000000000014 /* quiver-demo-coquille/Prompts/CoquilleRoute.swift */; };
@@ -44,14 +44,14 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		C0C00000000000000000000A /* Embed App Extensions */ = {
+		C0C00000000000000000000A /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			dstPath = "";
 			dstSubfolder = PlugIns;
 			files = (
-				C0C00000000000000000000D /* CoquilleWidgets.appex in Embed App Extensions */,
+				C0C00000000000000000000D /* CoquilleWidgets.appex in Embed Foundation Extensions */,
 			);
-			name = "Embed App Extensions";
+			name = "Embed Foundation Extensions";
 		};
 /* End PBXCopyFilesBuildPhase section */
 
@@ -190,7 +190,7 @@
 				000000000000000120000000 /* Sources */,
 				000000000000000130000000 /* Frameworks */,
 				000000000000000140000000 /* Resources */,
-				C0C00000000000000000000A /* Embed App Extensions */,
+				C0C00000000000000000000A /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
@@ -255,7 +255,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2630;
-				LastUpgradeCheck = 2710;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					000000000000000100000000 = {
 						CreatedOnToolsVersion = 26.3;
