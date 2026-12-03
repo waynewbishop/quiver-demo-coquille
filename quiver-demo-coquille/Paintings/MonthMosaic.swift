@@ -56,16 +56,10 @@ struct MonthSummary: Equatable {
     let days: [Day]
     let entryCount: Int
     let paintedCount: Int
-    /// One painting's French word, and whether the learner wrote it.
-    struct PaintingWord: Equatable, Hashable {
-        /// The word with its article, as the catalog gives it, such as "la joie".
-        let word: String
-        /// Whether an entry with this painting has the word in its title or its French, outside the notes.
-        let isWritten: Bool
-    }
-
-    /// Each painting's French word once, in date order, oldest first.
-    let words: [PaintingWord]
+    /// The painting words the learner wrote: each of the month's painting words, with its
+    /// article as the catalog gives it, once, when any of the month's entries has the word
+    /// in its French. In the order of the paintings' dates, oldest first.
+    let words: [String]
 
     /// The French weekday initials, Monday first.
     static let weekdayInitials = ["L", "M", "M", "J", "V", "S", "D"]
@@ -91,31 +85,26 @@ struct MonthSummary: Equatable {
                        isFuture: calendar.startOfDay(for: dayDate) > todayStart)
         }
         entryCount = inMonth.count
-        let painted = inMonth.compactMap { entry in
-            entry.tableau.map { (word: $0.word, isWritten: Self.writes($0.word, in: entry.text, title: entry.title)) }
-        }
-        paintedCount = painted.count
-        var order: [String] = []
-        var written: [String: Bool] = [:]
-        for item in painted {
-            if written[item.word] == nil { order.append(item.word) }
-            written[item.word] = (written[item.word] ?? false) || item.isWritten
-        }
-        words = order.map { PaintingWord(word: $0, isWritten: written[$0] ?? false) }
+        let paintings = inMonth.compactMap(\.tableau)
+        paintedCount = paintings.count
+        let texts = inMonth.map(\.text)
+        var seen = Set<String>()
+        words = paintings.map(\.word)
+            .filter { seen.insert($0).inserted }
+            .filter { word in texts.contains { Self.writes(word, in: $0) } }
     }
 
-    /// Whether an entry's `title` or its `text` outside the notes has the painting word `word` itself.
+    /// Whether an entry's French, its `text` outside the notes, has the painting word `word` itself.
     ///
     /// The article is dropped, so "la joie" looks for "joie". Both sides are lowercased
     /// and apostrophes straightened before comparing, so the match is exact apart from
     /// capitals and the apostrophe's shape: accents count, and another form of the
     /// word, such as a plural, doesn't match. It must stand as a whole word, so "parc"
     /// isn't found in "parcs" and "basket" isn't found in "basket-ball".
-    static func writes(_ word: String, in text: String, title: String? = nil) -> Bool {
+    static func writes(_ word: String, in text: String) -> Bool {
         let term = bareWord(word).lowercased()
         guard !term.isEmpty else { return false }
-        let searched = [title, Notes.removed(text)].compactMap { $0 }.joined(separator: "\n")
-        let body = searched.replacingOccurrences(of: "\u{2019}", with: "'").lowercased()
+        let body = Notes.removed(text).replacingOccurrences(of: "\u{2019}", with: "'").lowercased()
         var searchStart = body.startIndex
         while let found = body.range(of: term, range: searchStart..<body.endIndex) {
             let before = found.lowerBound == body.startIndex ? nil : body[body.index(before: found.lowerBound)]
@@ -581,9 +570,9 @@ private struct DayEntriesList: View {
     }
 }
 
-/// The month's painting words as chips: filled when written, outlined when not.
+/// The painting words the learner wrote this month, as chips.
 private struct WordChips: View {
-    let words: [MonthSummary.PaintingWord]
+    let words: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -591,26 +580,20 @@ private struct WordChips: View {
                 Text("Words from your paintings")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text("Every painting brings one French word. Filled words are ones you wrote in that painting's entry; outlined ones you haven't used yet.")
+                Text("Every painting brings one French word. These are the ones you wrote in your entries this month.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             FlowLayout(spacing: 6) {
-                ForEach(words, id: \.self) { item in
-                    Text(frenchText(item.word))
+                ForEach(words, id: \.self) { word in
+                    Text(frenchText(word))
                         .font(.footnote)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .foregroundStyle(Color.brand)
-                        .background(Color.brand.opacity(item.isWritten ? 0.12 : 0), in: .capsule)
-                        .overlay {
-                            if !item.isWritten {
-                                Capsule().strokeBorder(Color.brand.opacity(0.45), lineWidth: 1)
-                            }
-                        }
-                        .accessibilityValue(item.isWritten ? Text("Written") : Text("Not written yet"))
+                        .background(Color.brand.opacity(0.12), in: .capsule)
                 }
             }
         }

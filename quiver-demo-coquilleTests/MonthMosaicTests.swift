@@ -29,10 +29,11 @@ final class MonthMosaicTests: XCTestCase {
         try XCTUnwrap(paris.date(from: DateComponents(year: 2026, month: 11, day: day, hour: 12)))
     }
 
-    /// An entry on a November day, with a painting line when `painting` is given, its
-    /// file created `minute` minutes after midnight.
-    private func entry(_ day: Int, _ painting: String?, name: String? = nil, minute: Int = 0) throws -> Journal.Entry {
-        let text = (painting.map { "//: tableau \($0)\n" } ?? "") + "Bonjour."
+    /// An entry on a November day, with a painting line when `painting` is given, then
+    /// `french`, its file created `minute` minutes after midnight.
+    private func entry(_ day: Int, _ painting: String?, name: String? = nil, minute: Int = 0,
+                       french: String = "Bonjour.") throws -> Journal.Entry {
+        let text = (painting.map { "//: tableau \($0)\n" } ?? "") + french
         let created = try XCTUnwrap(paris.date(from: DateComponents(year: 2026, month: 11, day: day, minute: minute)))
         return Journal.Entry(url: URL(filePath: "/tmp/2026-11-\(day)\(name ?? "").txt"), date: try november(day),
                              modified: try november(day), title: nil, text: text, created: created)
@@ -84,15 +85,15 @@ final class MonthMosaicTests: XCTestCase {
         XCTAssertEqual(day.entries.map(\.preview), ["Bonjour.", "Bonjour.", "Bonjour."])
     }
 
-    /// Every entry's painting counts and gives its word, not just each day's first.
+    /// Every entry's painting counts and gives its written word, not just each day's first.
     func testSeveralPaintingsInADayAllCount() throws {
         let month = try summary([
-            try entry(18, "Au bord de l’eau", name: "a", minute: 1),
-            try entry(18, "Les deux coureuses", name: "b", minute: 2),
+            try entry(18, "Au bord de l’eau", name: "a", minute: 1, french: "L'eau est calme."),
+            try entry(18, "Les deux coureuses", name: "b", minute: 2, french: "On court ensemble."),
             try entry(18, nil, name: "c", minute: 3),
         ])
         XCTAssertEqual(month.countsLine, "3 entries · 2 with a painting")
-        XCTAssertEqual(month.words.map(\.word), ["l’eau", "ensemble"])
+        XCTAssertEqual(month.words, ["l’eau", "ensemble"])
     }
 
     /// The counts line, the words once each in date order, and entries from other months left out.
@@ -101,31 +102,29 @@ final class MonthMosaicTests: XCTestCase {
                                     date: try XCTUnwrap(paris.date(from: DateComponents(year: 2026, month: 10, day: 30, hour: 12))),
                                     modified: .now, title: nil, text: "//: tableau La neige\nBonjour.")
         let month = try summary([
-            try entry(9, "Le parc"), try entry(3, "Le marché"), try entry(12, "Le parc"), try entry(8, nil), october,
+            try entry(9, "Le parc", french: "Le parc est grand."), try entry(3, "Le marché", french: "Au marché."),
+            try entry(12, "Le parc", french: "Le parc encore."), try entry(8, nil), october,
         ])
         XCTAssertEqual(month.countsLine, "4 entries · 3 with a painting")
-        XCTAssertEqual(month.words.map(\.word), ["le marché", "le parc"])
+        XCTAssertEqual(month.words, ["le marché", "le parc"])
     }
 
-    /// A painting's word counts as written only when its own entry has it; the painting alone doesn't.
-    func testWordsAreWrittenOnlyWhenInTheEntry() throws {
+    /// Only words written in the painting's entry show; the painting alone doesn't add its word.
+    func testOnlyWrittenWordsShow() throws {
         let written = Journal.Entry(url: URL(filePath: "/tmp/2026-11-3.txt"), date: try november(3),
                                     modified: try november(3), title: nil,
                                     text: "//: tableau Le parc\nJe marche dans le parc.")
         let month = try summary([written, try entry(9, "Le marché")])
-        XCTAssertEqual(month.words, [
-            MonthSummary.PaintingWord(word: "le parc", isWritten: true),
-            MonthSummary.PaintingWord(word: "le marché", isWritten: false),
-        ])
+        XCTAssertEqual(month.words, ["le parc"])
     }
 
-    /// A word repeated across the month is written when any of its entries has it.
-    func testARepeatedWordIsWrittenIfAnyEntryHasIt() throws {
+    /// A word repeated across the month shows when any of its entries has it.
+    func testARepeatedWordShowsIfAnyEntryHasIt() throws {
         let written = Journal.Entry(url: URL(filePath: "/tmp/2026-11-12.txt"), date: try november(12),
                                     modified: try november(12), title: nil,
                                     text: "//: tableau Le parc\nLe parc est calme.")
         let month = try summary([try entry(9, "Le parc"), written])
-        XCTAssertEqual(month.words, [MonthSummary.PaintingWord(word: "le parc", isWritten: true)])
+        XCTAssertEqual(month.words, ["le parc"])
     }
 
     /// The match is exact: capitals and the apostrophe's shape don't matter; accents,
@@ -146,21 +145,23 @@ final class MonthMosaicTests: XCTestCase {
         XCTAssertFalse(MonthSummary.writes("le parc", in: "Bonjour. /* le parc */"))
     }
 
-    /// The entry's title counts too, in any capitals, and only with the exact word.
-    func testWritesSearchesTheTitle() {
-        XCTAssertTrue(MonthSummary.writes("la voiture", in: "Bonjour.", title: "La Voiture Rouge"))
-        XCTAssertTrue(MonthSummary.writes("la voiture", in: "Bonjour.", title: "VOITURE"))
-        XCTAssertFalse(MonthSummary.writes("la voiture", in: "Bonjour.", title: "Les voitures"))
-        XCTAssertFalse(MonthSummary.writes("la voiture", in: "Bonjour.", title: nil))
+    /// A painting word written in any of the month's entries shows, not only in its own
+    /// painting's entry; a word with no painting this month doesn't.
+    func testAWordWrittenInAnotherEntryShows() throws {
+        let month = try summary([
+            try entry(10, "Le parc"),
+            try entry(12, "Le supermarché", french: "J'ai couru dans le parc, puis j'ai joué au basket."),
+        ])
+        XCTAssertEqual(month.words, ["le parc"])
     }
 
-    /// A title with the word makes the month's chip written.
-    func testATitleMakesTheWordWritten() throws {
+    /// Only the French counts: a title with the word, and nothing else, adds no word.
+    func testTheTitleDoesNotCount() throws {
         let titled = Journal.Entry(url: URL(filePath: "/tmp/2026-11-4 Au parc.txt"), date: try november(4),
                                    modified: try november(4), title: "Au parc",
                                    text: "//: tableau Le parc\nBonjour.")
         let month = try summary([titled])
-        XCTAssertEqual(month.words, [MonthSummary.PaintingWord(word: "le parc", isWritten: true)])
+        XCTAssertEqual(month.words, [])
     }
 
     /// The calendar runs from the oldest entry's month to this month, or further to a future-dated entry.
