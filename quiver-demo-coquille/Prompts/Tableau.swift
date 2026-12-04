@@ -27,6 +27,8 @@ nonisolated struct Tableau: Equatable, Sendable, Decodable {
     let word: String
     /// The word in English, as in "the park".
     let wordEnglish: String
+    /// The word's gender, set only where the article hides it, as in "l’été" or "les amis".
+    let gender: Gender?
     /// The ID of the theme the painting belongs to.
     let theme: String
     /// The genre in French, as in "Paysage" or "Nature morte".
@@ -48,18 +50,39 @@ nonisolated struct Tableau: Equatable, Sendable, Decodable {
     /// The genre and painter in French, as in "Paysage · à la Monet".
     var style: String { "\(genre) · à la \(painter)" }
 
-    /// The keys in `fr.paintings.json`; `retired` may be left out.
-    private enum CodingKeys: String, CodingKey {
-        case id, title, word, wordEnglish, theme, genre, painter, description, promptID, french, retired
+    /// The gender marker shown after the word, as in " (m.)", or empty when the article shows it.
+    var genderSuffix: String { gender.map { " \($0.marker)" } ?? "" }
+
+    /// A word's grammatical gender, written `"m"`, `"f"` or `"mf"` in `fr.paintings.json`.
+    enum Gender: String, Sendable, Decodable {
+        case masculine = "m"
+        case feminine = "f"
+        /// Either gender, as for "l’enfant".
+        case either = "mf"
+
+        /// The dictionary-style marker, as in "(m.)".
+        var marker: String {
+            switch self {
+            case .masculine: "(m.)"
+            case .feminine: "(f.)"
+            case .either: "(m./f.)"
+            }
+        }
     }
 
-    /// Decodes one painting, treating a missing `retired` as false.
+    /// The keys in `fr.paintings.json`; `gender` and `retired` may be left out.
+    private enum CodingKeys: String, CodingKey {
+        case id, title, word, wordEnglish, gender, theme, genre, painter, description, promptID, french, retired
+    }
+
+    /// Decodes one painting, treating a missing `gender` as none and a missing `retired` as false.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
         word = try container.decode(String.self, forKey: .word)
         wordEnglish = try container.decode(String.self, forKey: .wordEnglish)
+        gender = try container.decodeIfPresent(Gender.self, forKey: .gender)
         theme = try container.decode(String.self, forKey: .theme)
         genre = try container.decode(String.self, forKey: .genre)
         painter = try container.decode(String.self, forKey: .painter)

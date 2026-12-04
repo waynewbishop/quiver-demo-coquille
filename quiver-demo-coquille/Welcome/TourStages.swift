@@ -1316,7 +1316,7 @@ private struct JournalStage: View {
                     .font(.plexMono(9, weight: .medium, relativeTo: .caption2))
                     .tracking(0.7)
                     .foregroundStyle(Color.brand)
-                Text("\(Text(frenchText(tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold)) · \(tableau.wordEnglish)")
+                Text("\(Text(frenchText(tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold))\(tableau.genderSuffix) · \(tableau.wordEnglish)")
                     .font(.plexSans(11, relativeTo: .caption))
                     .foregroundStyle(.secondary)
             }

@@ -10,6 +10,26 @@
     var fixed = $("fixed"), hint = $("hint"), card = $("issue-card"), corrected = $("corrected");
     var dot = $("dot"), count = $("count");
     var phrase = $("card-phrase"), fixRow = $("card-fix"), showFix = $("showfix"), applyFix = $("applyfix");
+    var play = $("play"), playLabel = $("play-label");
+    var speech = window.speechSynthesis;
+
+    // Stops any playback and puts the Play button back to its resting label.
+    var stopPlaying = function () {
+      if (speech) { speech.cancel(); }
+      playLabel.textContent = "Play";
+      play.setAttribute("aria-label", "Read aloud in French");
+    };
+
+    // Reads the corrected sentence in French with the device's own voice, or stops it.
+    var togglePlay = function () {
+      if (speech.speaking) { stopPlaying(); return; }
+      var utterance = new SpeechSynthesisUtterance("Nous avons acheté un fromage.");
+      utterance.lang = "fr-FR";
+      utterance.onend = stopPlaying;
+      playLabel.textContent = "Stop";
+      play.setAttribute("aria-label", "Stop");
+      speech.speak(utterance);
+    };
 
     // Draws the example: card open or closed, fix revealed or not, sentence fixed or not.
     var render = function (open, revealed, isFixed) {
@@ -26,6 +46,11 @@
       mistake.style.background = open ? "#fde3e1" : "transparent";
       dot.style.background = isFixed ? "#19805a" : "#e5322d";
       count.textContent = isFixed ? "All clear" : "1 to look at";
+      // As in the app, Play stays off until no errors are left.
+      play.disabled = !isFixed;
+      play.style.opacity = isFixed ? "1" : ".45";
+      play.style.cursor = isFixed ? "pointer" : "default";
+      if (!isFixed) { stopPlaying(); }
     };
 
     mistake.addEventListener("click", function () { render(true, false, false); });
@@ -33,6 +58,11 @@
     showFix.addEventListener("click", function () { render(true, true, false); applyFix.focus(); });
     applyFix.addEventListener("click", function () { render(false, false, true); $("reset").focus(); });
     $("reset").addEventListener("click", function () { render(false, false, false); mistake.focus(); });
+    // Play appears only where the browser can speak; the page works the same without it.
+    if (speech && window.SpeechSynthesisUtterance) {
+      play.hidden = false;
+      play.addEventListener("click", togglePlay);
+    }
     render(false, false, false);
   }
 

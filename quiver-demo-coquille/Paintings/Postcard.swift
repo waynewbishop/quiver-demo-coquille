@@ -122,7 +122,7 @@ struct PostcardView: View {
                         .font(.cormorant(fixed: 27))
                         .foregroundStyle(Color(white: 0.08))
                     if showsWord {
-                        Text("\(Text(frenchText(content.tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold)) · \(content.tableau.wordEnglish)")
+                        Text("\(Text(frenchText(content.tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold))\(content.tableau.genderSuffix) · \(content.tableau.wordEnglish)")
                             .font(.plexSans(11))
                             .foregroundStyle(Self.muted)
                     }

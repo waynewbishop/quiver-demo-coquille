@@ -99,7 +99,7 @@ struct PaintingStampRow: View {
                     .font(.plexMono(12, relativeTo: .caption))
                     .tracking(0.96)
                     .foregroundStyle(Color.brand)
-                Text("\(Text(frenchText(tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold)) · \(tableau.wordEnglish)")
+                Text("\(Text(frenchText(tableau.word)).foregroundStyle(Color.brand).fontWeight(.semibold))\(tableau.genderSuffix) · \(tableau.wordEnglish)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -367,7 +367,7 @@ struct PaintingPicker: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(frenchText(selection.title))
                         .font(.paintingTitle(.title3))
-                    Text("\(Text(frenchText(selection.word)).foregroundStyle(Color.brand).fontWeight(.medium)) · \(selection.wordEnglish)")
+                    Text("\(Text(frenchText(selection.word)).foregroundStyle(Color.brand).fontWeight(.medium))\(selection.genderSuffix) · \(selection.wordEnglish)")
                         .foregroundStyle(.secondary)
                         .font(.callout)
                 }

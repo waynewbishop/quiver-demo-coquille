@@ -120,8 +120,22 @@ final class TableauTests: XCTestCase {
         let painting = try XCTUnwrap(TableauCatalog.decode(json).paintings.first)
         XCTAssertNil(painting.promptID)
         XCTAssertNil(painting.french)
+        XCTAssertNil(painting.gender)
+        XCTAssertEqual(painting.genderSuffix, "")
         XCTAssertTrue(painting.retired)
         XCTAssertTrue(TableauCatalog.available.allSatisfy { !$0.retired })
+    }
+
+    // A word whose article hides its gender, "l’" or "les", carries one; any other word doesn't.
+    func testGenderShownWhereTheArticleHidesIt() throws {
+        for tableau in TableauCatalog.all {
+            let hidden = tableau.word.hasPrefix("l’") || tableau.word.hasPrefix("les ")
+            XCTAssertEqual(tableau.gender != nil, hidden, "\(tableau.id): \(tableau.word)")
+        }
+        let summer = try XCTUnwrap(TableauCatalog.tableau(withID: "meules-en-ete"))
+        XCTAssertEqual(summer.genderSuffix, " (m.)")
+        let child = try XCTUnwrap(TableauCatalog.tableau(withID: "sur-les-epaules"))
+        XCTAssertEqual(child.genderSuffix, " (m./f.)")
     }
 
     // The control's bare link opens whichever prompt is today's.

@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "l-arc-en-ciel.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

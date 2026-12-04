@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "la-tisane-du-soir.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

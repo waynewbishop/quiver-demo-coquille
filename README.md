@@ -378,7 +378,7 @@ changes, and everything works offline. Écrire, which can sit in Control
 Center, on the Lock Screen or on the Action Button, carries on with the
 writing already open, or starts today's entry with the keyboard up.
 
-The 142 paintings are originals made for Coquille, grouped in 18 themes, and
+The 155 paintings are originals made for Coquille, grouped in 19 themes, and
 they belong to the app. Each ships in `Prompts/Paintings.xcassets` as
 `Tableau-<slug>`, pre-sized to 700 px, and there are 14 daily prompts to pair
 them with. The full-size originals live outside the repo in

@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "l-hotel.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
