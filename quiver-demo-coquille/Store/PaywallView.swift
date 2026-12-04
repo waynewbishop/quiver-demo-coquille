@@ -32,12 +32,8 @@ struct PaywallView: View {
             }
             .subscriptionStoreButtonLabel(.automatic)
             .storeButton(.visible, for: .restorePurchases)
-            .subscriptionStorePolicyDestination(for: .termsOfService) {
-                PolicyPlaceholder(title: "Terms of Use")
-            }
-            .subscriptionStorePolicyDestination(for: .privacyPolicy) {
-                PolicyPlaceholder(title: "Privacy Policy")
-            }
+            .policy(.termsOfService, at: Self.termsOfUse)
+            .policy(.privacyPolicy, at: Self.privacyPolicy)
             .onInAppPurchaseCompletion { _, result in
                 await finished(result)
             }
@@ -133,11 +129,21 @@ struct PaywallView: View {
     }
 }
 
-/// Stands in for the Terms of Use and Privacy Policy pages until their addresses exist.
-private struct PolicyPlaceholder: View {
-    let title: String
+extension PaywallView {
+    /// Apple's standard end-user license agreement, which Coquille uses as its Terms of Use.
+    nonisolated static let termsOfUse = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    /// Coquille's privacy page on its website.
+    nonisolated static let privacyPolicy = "https://waynewbishop.github.io/quiver-demo-coquille/privacy.html"
+}
 
-    var body: some View {
-        ContentUnavailableView(title, systemImage: "doc.text", description: Text("This page is added before Coquille Pro is released."))
+private extension View {
+    /// Opens the page at `address` for the paywall's `policy` link.
+    @ViewBuilder
+    func policy(_ policy: SubscriptionStorePolicyKind, at address: String) -> some View {
+        if let url = URL(string: address) {
+            subscriptionStorePolicyDestination(url: url, for: policy)
+        } else {
+            self
+        }
     }
 }
