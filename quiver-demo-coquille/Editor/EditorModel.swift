@@ -1067,6 +1067,16 @@ final class EditorModel {
         var saved = ""
         let draft = workspace.unsavedDraft()
         var contents = draft?.text ?? ""
+        // The open entry was removed outside the app, as from Finder: its writing comes
+        // back as unsaved writing named for today, as deleting it in the app leaves it.
+        let recovered = restored == .unsaved && workspace.openedAnEntry
+        if recovered {
+            do {
+                try workspace.recoverUnsaved(draft?.text)
+            } catch {
+                cannotKeepDraft = true
+            }
+        }
         if case .entry(let url) = restored {
             if let file = try? FrenchTextFile.text(at: url) {
                 // The draft's changes were made against the entry as it was then, so that
@@ -1084,7 +1094,7 @@ final class EditorModel {
         }
         // A guided entry begun before midnight keeps the day it was begun, and the
         // prompt it started with, so an untouched prompt still isn't an edit.
-        if restored == .unsaved {
+        if restored == .unsaved, !recovered {
             if let date = draft?.entryDate { entryDate = date }
             saved = draft?.savedText ?? ""
         }

@@ -116,6 +116,22 @@ struct Workspace {
         defaults?.set(Self.storedValue(for: document), forKey: Self.documentKey)
     }
 
+    /// Whether what the editor last had open was a saved entry.
+    var openedAnEntry: Bool {
+        storedDocument.hasPrefix("entry:")
+    }
+
+    /// Hands the writing kept for an entry that's gone to the unsaved page, as deleting the
+    /// entry in the app does, and makes the unsaved page what the editor has open.
+    ///
+    /// The draft is kept for the unsaved page before the open document changes, so the two
+    /// always match on the next launch. If keeping it fails, both still name the entry and
+    /// the next launch recovers it again.
+    func recoverUnsaved(_ text: String?) throws {
+        if let text { try writeUnsaved(text, for: .unsaved, entryDate: .now) }
+        setOpenDocument(.unsaved)
+    }
+
     /// The defaults key for the open exercise's title and hint.
     static let exerciseKey = "openExercise"
 

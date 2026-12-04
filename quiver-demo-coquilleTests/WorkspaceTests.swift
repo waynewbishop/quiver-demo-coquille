@@ -85,6 +85,33 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(edited.isEdited)
     }
 
+    // An entry removed outside the app leaves its changes as unsaved writing, and that
+    // writing survives a second relaunch, whether or not the learner typed in between.
+    func testDraftOfRemovedEntrySurvivesTwoRelaunches() throws {
+        let folder = try makeFolder()
+        let journal = Journal(folderURL: folder.appending(path: "Journal"))
+        let workspace = Workspace(folderURL: folder.appending(path: "Workspace"), defaults: try makeDefaults())
+        let entry = try journal.createEntry(text: "Il neige.", on: .now)
+
+        workspace.setOpenDocument(.entry(entry))
+        try workspace.writeUnsaved("Il neige encore.", for: .entry(entry), entryDate: .now)
+        try FileManager.default.removeItem(at: entry)
+
+        let first = relaunch(journal: journal, workspace: workspace)
+        XCTAssertEqual(first.document, .unsaved)
+        XCTAssertEqual(first.plainText, "Il neige encore.")
+
+        let untouched = relaunch(journal: journal, workspace: workspace)
+        XCTAssertEqual(untouched.document, .unsaved)
+        XCTAssertEqual(untouched.plainText, "Il neige encore.")
+
+        type("Il neige encore ce soir.", into: untouched)
+        untouched.saveNow()
+        let typed = relaunch(journal: journal, workspace: workspace)
+        XCTAssertEqual(typed.document, .unsaved)
+        XCTAssertEqual(typed.plainText, "Il neige encore ce soir.")
+    }
+
     // Writing kept before drafts named their document still comes back.
     func testDraftWithoutAnOwnerStillRestores() throws {
         let folder = try makeFolder()
