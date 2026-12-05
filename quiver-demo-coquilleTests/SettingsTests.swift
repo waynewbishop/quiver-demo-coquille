@@ -29,4 +29,11 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(Appearance(rawValue: "dark"), .dark)
         XCTAssertNil(Appearance(rawValue: "unknown"))
     }
+
+    func testVersionLabelMarksZeroVersionsAsBeta() {
+        XCTAssertEqual(Bundle.versionLabel(version: "0.1.0", build: "2"), "0.1.0 Beta (2)")
+        XCTAssertEqual(Bundle.versionLabel(version: "0.1.0", build: nil), "0.1.0 Beta")
+        XCTAssertEqual(Bundle.versionLabel(version: "1.0.0", build: "7"), "1.0.0 (7)")
+        XCTAssertEqual(Bundle.versionLabel(version: "10.0", build: "3"), "10.0 (3)")
+    }
 }

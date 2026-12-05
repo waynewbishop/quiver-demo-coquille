@@ -13,7 +13,7 @@ reveal the fix when you need it. Once every error is fixed or ignored, you
 can listen to your entry in French, ask Explain about its phrases, and
 switch on English to read the translation.
 
-<img src="Site/assets/app/issue-card.png" width="260" alt="Coquille underlines une fromage and opens a card explaining that fromage is masculine.">
+<img src="Site/assets/app/mac-window.png" width="760" alt="Coquille on the Mac: a month of paintings beside the entry Une matinée au café, with its French, the English translation and No issues.">
 
 ## Interested in the beta?
 
