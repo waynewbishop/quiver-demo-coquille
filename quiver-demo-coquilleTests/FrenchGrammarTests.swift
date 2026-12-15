@@ -283,6 +283,31 @@ final class FrenchGrammarTests: XCTestCase {
         XCTAssertTrue(try fixes("Tu a resté.").contains("Tu a resté → Tu es resté"))
     }
 
+    // Être written for avoir: an object after the participle, or a verb that never takes one.
+    func testEtreForAvoir() throws {
+        XCTAssertTrue(try fixes("Hier soir, je suis regardé la télévision.").contains("je suis regardé → j'ai regardé"))
+        XCTAssertTrue(try fixes("Je suis couru au parc.").contains("Je suis couru → J'ai couru"))
+        XCTAssertEqual(try fixes("Je suis invité à une fête."), [])
+        XCTAssertEqual(try fixes("Il est payé le vendredi."), [])
+        XCTAssertEqual(try fixes("Je suis fatigué."), [])
+        XCTAssertEqual(try fixes("Je suis allé au parc."), [])
+    }
+
+    // A subject straight before a participle or an avoir noun has lost its helper verb.
+    func testMissingHelperAndAvoir() throws {
+        XCTAssertTrue(try fixes("Hier, il joué au basket.").contains("il joué → il a joué"))
+        XCTAssertTrue(try fixes("Je besoin de voir mes amis.").contains("Je besoin → J'ai besoin"))
+        XCTAssertEqual(try fixes("Il a joué au foot."), [])
+        XCTAssertEqual(try fixes("J'ai besoin de voir mes amis."), [])
+    }
+
+    // No article goes between avoir and its participle.
+    func testArticleBeforeParticiple() throws {
+        XCTAssertTrue(try fixes("Nous avons le dîné à six heures.").contains("avons le dîné → avons dîné"))
+        XCTAssertEqual(try fixes("Nous avons dîné à six heures."), [])
+        XCTAssertEqual(try fixes("Il a l'air content."), [])
+    }
+
     // MARK: - Contracted articles and number
 
     // The learner's sentence: a after an infinitive is à, and la before a plural noun is les.

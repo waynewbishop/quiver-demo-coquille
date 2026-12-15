@@ -117,6 +117,8 @@ nonisolated struct FrenchGrammar: Grammar {
             },
             GrammarRule(identifier: "grammar.auxiliary", layer: .relationalGrammar, targetLevel: .a2) {
                 auxiliaryIssues(in: $0) + reflexiveAuxiliaryIssues(in: $0.tokens) + participleAfterAvoirIssues(in: $0.tokens)
+                    + etreForAvoirIssues(in: $0.tokens) + missingHelperIssues(in: $0.tokens)
+                    + missingAvoirIssues(in: $0.tokens) + articleBeforeParticipleIssues(in: $0.tokens)
             },
             // Before conjugation, so "il faut que je va" gets the subjunctive aille, not vais.
             GrammarRule(identifier: "grammar.subjunctive", layer: .relationalGrammar, targetLevel: .b1) {
@@ -980,6 +982,218 @@ nonisolated struct FrenchGrammar: Grammar {
         }
         return issues
     }
+
+    // MARK: - Avoir written as être, a missing helper, an article before a participle
+
+    /// Verbs that never take a direct object, so être + their participle can't be a
+    /// passive: "je suis couru" is always "j'ai couru".
+    private static let intransitiveAvoirVerbs: Set<String> = [
+        "courir", "dormir", "marcher", "travailler", "nager", "voyager", "dîner", "déjeuner",
+        "pleurer", "rire", "sourire", "skier", "bavarder", "grandir", "vieillir", "exister",
+        "briller", "durer", "coûter", "sembler", "paraître"
+    ]
+
+    /// Words after a determiner that name a time, so "il est payé le vendredi" stays a passive.
+    private static let timeWords: Set<String> = [
+        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "matin", "soir",
+        "week-end", "jour", "semaine", "mois", "an", "année", "lendemain", "midi"
+    ]
+
+    /// Nouns that make an expression with avoir, so a subject straight before one has lost it:
+    /// "je besoin de" → "j'ai besoin de".
+    private static let avoirExpressionNouns: Set<String> = [
+        "besoin", "faim", "soif", "peur", "envie", "sommeil", "hâte", "raison", "tort"
+    ]
+
+    /// Words after a participle that show an action, so the missing helper is avoir:
+    /// "il joué au basket", "il joué vraiment bien".
+    private static let actionComplements: Set<String> = [
+        "à", "au", "aux", "avec", "en", "de", "d'", "bien", "mal", "vraiment", "beaucoup", "déjà"
+    ]
+
+    /// The present of avoir for each subject's person, as "ip1s".
+    private func avoirForm(for subject: String) -> String? {
+        guard let person = Self.subjectPersons[subject] else { return nil }
+        return lexicon.conjugate("avoir", "ip" + person)
+    }
+
+    /// Joins a subject and a helper verb, eliding je before avoir: "je" + "ai" → "j'ai".
+    private func subjectAndHelper(_ subject: Token, _ helper: String) -> String {
+        let isJe = ["je", "j'"].contains(subject.normalized)
+        if isJe, let first = helper.first, "aeéèêiouh".contains(first) {
+            return matchingCase(of: subject.text, "j'") + helper
+        }
+        let pronoun = subject.normalized == "j'" ? matchingCase(of: subject.text, "je") : subject.text
+        return pronoun + " " + helper
+    }
+
+    /// Whether the subject at `index` really opens its clause: not coordinated ("toi et
+    /// moi"), and not an object after another subject pronoun ("vous nous avez vus").
+    private func opensClause(_ tokens: [Token], subjectAt index: Int) -> Bool {
+        guard !isCoordinated(tokens, subjectAt: index) else { return false }
+        return index == 0 || !tokens[index - 1].isAdjacentToNext
+            || !Self.subjectPronouns.contains(tokens[index - 1].normalized)
+    }
+
+    /// The one verb a past participle belongs to, or `nil` when Lexique gives none or several.
+    private func participleVerb(_ form: String) -> String? {
+        let readings = lexicon.participles(form)
+        guard let verb = readings.first?.verb, readings.allSatisfy({ $0.verb == verb }) else { return nil }
+        return verb
+    }
+
+    /// Flags être written for avoir: "je suis regardé la télévision" → "j'ai regardé".
+    ///
+    /// Être + participle is often right, as a passive or a state ("je suis invité", "elle est
+    /// fatiguée"), so only two cases are flagged: an object follows the participle, which a
+    /// passive can't have, or the verb never takes an object at all ("je suis couru").
+    private func etreForAvoirIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 3 else { return issues }
+        for index in 0..<(tokens.count - 2) {
+            let subject = tokens[index], etre = tokens[index + 1], participle = tokens[index + 2]
+            guard Self.subjectPronouns.contains(subject.normalized),
+                  subject.isAdjacentToNext, etre.isAdjacentToNext,
+                  opensClause(tokens, subjectAt: index),
+                  let avoir = Self.etreToAvoir[etre.normalized],
+                  let verb = participleVerb(participle.normalized),
+                  !Self.etreVerbs.contains(verb), !Self.eitherAuxiliaryVerbs.contains(verb) else { continue }
+
+            var hasObject = false
+            if index + 3 < tokens.count, participle.isAdjacentToNext, Self.determiners[tokens[index + 3].normalized] != nil {
+                let after = index + 4 < tokens.count ? tokens[index + 4].normalized : ""
+                hasObject = !Self.timeWords.contains(after)
+            }
+            guard hasObject || Self.intransitiveAvoirVerbs.contains(verb) else { continue }
+
+            let base = lexicon.participle(of: verb, gender: .masculine, number: .singular) ?? participle.normalized
+            let fix = subjectAndHelper(subject, avoir) + " " + matchingCase(of: participle.text, base)
+            issues.append(issue(
+                .auxiliary, .error, from: index, through: index + 2, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "\(verb.capitalized) takes avoir in the past, not être.", "fix": fix.lowercased()
+                ]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags a subject followed straight by a past participle, with no helper verb between:
+    /// "il joué au basket" → "il a joué".
+    ///
+    /// A participle that is also an adjective ("il fatigué") may want être instead, so it
+    /// gets a fix only when what follows shows an action; otherwise the learner is asked.
+    private func missingHelperIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 2 else { return issues }
+        for index in 0..<(tokens.count - 1) {
+            let subject = tokens[index], participle = tokens[index + 1]
+            let form = participle.normalized
+            guard Self.subjectPronouns.contains(subject.normalized), subject.isAdjacentToNext,
+                  opensClause(tokens, subjectAt: index),
+                  lexicon.conjugations(form).isEmpty, lexicon.noun(form) == nil,
+                  let verb = participleVerb(form),
+                  !Self.eitherAuxiliaryVerbs.contains(verb) else { continue }
+
+            let isAdjective = !lexicon.adjectiveLemmas(of: form).isEmpty
+            let next = index + 2 < tokens.count && participle.isAdjacentToNext ? tokens[index + 2].normalized : nil
+            let showsAction = next.map { Self.actionComplements.contains($0) || Self.determiners[$0] != nil } ?? false
+
+            if Self.etreVerbs.contains(verb) {
+                guard let person = Self.subjectPersons[subject.normalized],
+                      let etre = lexicon.conjugate("être", "ip" + person) else { continue }
+                let fix = subjectAndHelper(subject, etre) + " " + participle.text
+                issues.append(issue(
+                    .auxiliary, .error, from: index, through: index + 1, in: tokens,
+                    replacement: fix,
+                    explanation: explanations.render(.wordChoice, [
+                        "note": "The past needs a helper verb, and \(verb) takes être.", "fix": fix.lowercased()
+                    ]),
+                    source: "Auxiliary rule · Lexique"
+                ))
+            } else if !isAdjective || showsAction, let avoir = avoirForm(for: subject.normalized) {
+                let fix = subjectAndHelper(subject, avoir) + " " + participle.text
+                issues.append(issue(
+                    .auxiliary, .error, from: index, through: index + 1, in: tokens,
+                    replacement: fix,
+                    explanation: explanations.render(.wordChoice, [
+                        "note": "The past needs a helper verb before the participle.", "fix": fix.lowercased()
+                    ]),
+                    source: "Auxiliary rule · Lexique"
+                ))
+            } else if let avoir = avoirForm(for: subject.normalized),
+                      let person = Self.subjectPersons[subject.normalized],
+                      let etre = lexicon.conjugate("être", "ip" + person) {
+                let withAvoir = subjectAndHelper(subject, avoir) + " " + participle.text
+                let withEtre = subjectAndHelper(subject, etre) + " " + participle.text
+                issues.append(issue(
+                    .auxiliary, .warning, from: index, through: index + 1, in: tokens,
+                    replacement: nil,
+                    explanation: explanations.render(.wordChoice, [
+                        "note": "A verb is missing between \(subject.normalized) and \(participle.text).",
+                        "fix": withAvoir.lowercased() + " (an action) or " + withEtre.lowercased() + " (a state)"
+                    ]),
+                    source: "Auxiliary rule · Lexique"
+                ))
+            }
+        }
+        return issues
+    }
+
+    /// Flags a subject followed straight by a noun from an avoir expression: "je besoin de"
+    /// → "j'ai besoin de", "tu faim" → "tu as faim".
+    private func missingAvoirIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 2 else { return issues }
+        for index in 0..<(tokens.count - 1) {
+            let subject = tokens[index], noun = tokens[index + 1]
+            guard Self.subjectPronouns.contains(subject.normalized), subject.isAdjacentToNext,
+                  opensClause(tokens, subjectAt: index),
+                  Self.avoirExpressionNouns.contains(noun.normalized),
+                  let avoir = avoirForm(for: subject.normalized) else { continue }
+            let fix = subjectAndHelper(subject, avoir) + " " + noun.text
+            issues.append(issue(
+                .avoirExpression, .error, from: index, through: index + 1, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "\(noun.normalized.capitalized) goes with avoir, and the verb is missing.", "fix": fix.lowercased()
+                ]),
+                source: "Word-choice rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags an article between avoir and a past participle: "nous avons le dîné" →
+    /// "nous avons dîné". The participle is the verb, so nothing goes between.
+    ///
+    /// Only forms that are participles and nothing else count, so "il a l'air" and
+    /// "j'ai le reçu" stay correct.
+    private func articleBeforeParticipleIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 3 else { return issues }
+        for index in 0..<(tokens.count - 2) {
+            let avoir = tokens[index], article = tokens[index + 1], participle = tokens[index + 2]
+            let form = participle.normalized
+            guard Self.avoirTenses[avoir.normalized] != nil, avoir.isAdjacentToNext, article.isAdjacentToNext,
+                  ["le", "la", "les", "l'", "un", "une"].contains(article.normalized),
+                  participleVerb(form) != nil, lexicon.conjugations(form).isEmpty,
+                  lexicon.noun(form) == nil, lexicon.adjectiveLemmas(of: form).isEmpty else { continue }
+            let fix = avoir.text + " " + participle.text
+            issues.append(issue(
+                .participle, .error, from: index, through: index + 2, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "In the past, the participle follows avoir directly, with no article.", "fix": fix.lowercased()
+                ]),
+                source: "Participle rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
 
     /// Words Lexique lists as verb forms that are never the verb straight after avoir.
     private static let notVerbAfterAvoir: Set<String> = ["entre", "puis", "soit"]
