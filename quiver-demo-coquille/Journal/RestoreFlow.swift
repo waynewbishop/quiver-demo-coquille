@@ -143,14 +143,21 @@ private struct RestorePreview: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Entries to add", value: "\(plan.toAdd)")
-                    LabeledContent("Already here", value: "\(plan.alreadyHere)")
-                    LabeledContent("Kept as recovered versions", value: "\(plan.recovered)")
+                    LabeledContent("New entries, will be restored", value: "\(plan.toAdd)")
+                    LabeledContent("Different from yours, saved alongside", value: "\(plan.recovered)")
+                    // Skipped entries take the same secondary shade as the counts, so the two rows
+                    // that add up to the button's total stand out.
+                    LabeledContent {
+                        Text("\(plan.alreadyHere)")
+                    } label: {
+                        Text("Already here, skipped")
+                            .foregroundStyle(.secondary)
+                    }
                     if !plan.unreadable.isEmpty {
                         LabeledContent("Can't be read", value: "\(plan.unreadable.count)")
                     }
                 } header: {
-                    Text("This backup")
+                    Text("In this backup: \(entriesText(plan.outcomes.count))")
                 } footer: {
                     Text(footer)
                 }
@@ -182,9 +189,9 @@ private struct RestorePreview: View {
 
     /// Explains the preview, including that restoring never costs an entry slot.
     private var footer: String {
-        var lines = ["Nothing is written until you restore. Your current entries stay as they are. Restoring is always free, even past the free entry limit."]
+        var lines = ["Nothing changes until you restore. Restoring is always free, even past the free entry limit."]
         if plan.recovered > 0 {
-            lines.append("A recovered version is saved beside an entry of the same name that holds different writing.")
+            lines.append("Where an entry has the same name as one of yours but different writing, both are kept.")
         }
         if !plan.unreadable.isEmpty {
             lines.append("Can't be read: \(nameList(plan.unreadable)).")

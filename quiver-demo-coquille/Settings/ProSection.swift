@@ -145,7 +145,7 @@ struct ProSection: View {
         switch store.access {
         case .trial(let ends):
             let date = dateText(ends)
-            return "Cancel before \(date) and you won't be charged. Your entries stay either way."
+            return "Cancel at least a day before \(date) and you won't be charged. Your entries stay either way."
         case .renewing:
             return "Your Apple Account manages the subscription. Progress stats stay on each device."
         case .cancelledButActive(let expires):

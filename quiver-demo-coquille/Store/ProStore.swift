@@ -15,15 +15,81 @@ import Foundation
 import Observation
 import StoreKit
 
+/// What `ProStore` needs to know about one subscription transaction, as plain values, so the
+/// decision can be tested without StoreKit.
+nonisolated struct ProTransactionFacts: Equatable, Sendable {
+    var productID: String
+    var originalID: UInt64
+    var purchaseDate: Date
+    var expirationDate: Date?
+    var revocationDate: Date?
+    /// Whether it's in the free introductory period.
+    var isIntroductory: Bool
+
+    init(productID: String, originalID: UInt64, purchaseDate: Date, expirationDate: Date?,
+         revocationDate: Date? = nil, isIntroductory: Bool) {
+        self.productID = productID
+        self.originalID = originalID
+        self.purchaseDate = purchaseDate
+        self.expirationDate = expirationDate
+        self.revocationDate = revocationDate
+        self.isIntroductory = isIntroductory
+    }
+
+    init(_ transaction: Transaction) {
+        self.init(productID: transaction.productID,
+                  originalID: transaction.originalID,
+                  purchaseDate: transaction.purchaseDate,
+                  expirationDate: transaction.expirationDate,
+                  revocationDate: transaction.revocationDate,
+                  isIntroductory: transaction.offer?.type == .introductory)
+    }
+}
+
+/// One verified subscription status, as plain values.
+nonisolated struct ProStatusFacts: Equatable, Sendable {
+
+    /// StoreKit's renewal state, as an enum that can be switched over.
+    nonisolated enum State: Equatable, Sendable {
+        case subscribed, inGracePeriod, inBillingRetryPeriod, expired, revoked, unknown
+
+        init(_ state: Product.SubscriptionInfo.RenewalState) {
+            switch state {
+            case .subscribed: self = .subscribed
+            case .inGracePeriod: self = .inGracePeriod
+            case .inBillingRetryPeriod: self = .inBillingRetryPeriod
+            case .expired: self = .expired
+            case .revoked: self = .revoked
+            default: self = .unknown
+            }
+        }
+    }
+
+    var state: State
+    var transaction: ProTransactionFacts
+    /// Whether it will renew, or nil when the renewal info couldn't be verified.
+    var willAutoRenew: Bool?
+}
+
+/// One read of StoreKit: the newest entitling transaction and the verified statuses.
+nonisolated struct ProSnapshot: Equatable, Sendable {
+    var entitlement: ProTransactionFacts?
+    var statuses: [ProStatusFacts]
+
+    /// Nothing listed yet.
+    static let empty = ProSnapshot(entitlement: nil, statuses: [])
+}
+
 /// Owns the learner's Coquille Pro state, the way `StatsStore` and `Journal` own theirs.
 ///
 /// Views ask one question, `hasPro`, and never talk to StoreKit themselves. StoreKit 2
 /// checks every transaction on the device, so there is no server. It also keeps the
 /// entitlements, so a launch with no network still sees Pro.
 ///
-/// Whether the learner has Pro comes from the verified current entitlements. The
-/// subscription's status only adds detail: a trial, a renewal date, a cancellation or a
-/// billing problem. A status that can't be read never takes Pro away.
+/// Pro comes from the verified current entitlements, or, when those come back empty (as
+/// they can on a Mac right after a purchase), from a verified status that says subscribed
+/// or in grace. The status also adds detail: a trial, a renewal date, a cancellation or a
+/// billing problem. Pro ends only when StoreKit reports the subscription expired or revoked.
 @MainActor
 @Observable
 final class ProStore {
@@ -45,11 +111,24 @@ final class ProStore {
     var grantsFeatures: Bool { hasPro || !hasLoaded }
 
     @ObservationIgnored private var listeners: [Task<Void, Never>] = []
+    /// Reads StoreKit. Tests pass their own, to control what each read sees and when.
+    @ObservationIgnored private let read: @MainActor () async -> ProSnapshot
+    /// Counts the refreshes started, so only the newest may write `access`.
+    @ObservationIgnored private var refreshGeneration = 0
+    /// The newest purchase verified while the app runs, kept until StoreKit's own lists
+    /// catch up or show it ended, so a read that doesn't list it yet can't take Pro away.
+    @ObservationIgnored private var recentPurchase: ProTransactionFacts?
+    /// Refunds and revocations verified while the app runs, by original ID, so an
+    /// entitlement StoreKit still lists for that purchase can't keep Pro on.
+    @ObservationIgnored private var revocations: [UInt64: ProTransactionFacts] = [:]
 
     /// Starts listening for transactions and status changes, then reads the current state.
     ///
-    /// Pass `listensForUpdates: false` in tests that drive `refresh()` themselves.
-    init(listensForUpdates: Bool = true) {
+    /// Pass `listensForUpdates: false` in tests that drive `refresh()` themselves, and
+    /// `read` to replace StoreKit with scripted answers.
+    init(listensForUpdates: Bool = true,
+         read: @escaping @MainActor () async -> ProSnapshot = { await ProStore.readStoreKit() }) {
+        self.read = read
         guard listensForUpdates else { return }
         // The sequences are made before the first refresh, so nothing that arrives while
         // it runs is missed.
@@ -58,6 +137,9 @@ final class ProStore {
         listeners = [
             Task { [weak self] in
                 await self?.refresh()
+            },
+            // Transactions are consumed from launch, so the first refresh can't hold them up.
+            Task { [weak self] in
                 for await result in transactions {
                     guard let self else { return }
                     try? await self.handle(result)
@@ -100,65 +182,151 @@ final class ProStore {
     // MARK: - Reading the state
 
     /// Reads the entitlements and the subscription's status again. A transaction just
-    /// verified counts at once, without waiting for the entitlements to list it.
+    /// verified counts at once, without waiting for StoreKit's lists to show it.
     func refresh(including verified: Transaction? = nil) async {
-        var entitlement = await Self.currentEntitlement()
-        if let verified, Self.isEntitling(verified),
-           entitlement == nil || verified.purchaseDate > entitlement!.purchaseDate {
-            entitlement = verified
+        await refresh(includingFacts: verified.map { ProTransactionFacts($0) })
+    }
+
+    /// Notes a just-verified transaction, reads StoreKit, then writes the result, unless a
+    /// newer refresh started meanwhile. Then the newer one decides, so an older read that
+    /// finishes last can't overwrite a newer purchase or refund.
+    func refresh(includingFacts verified: ProTransactionFacts?) async {
+        if let verified { note(verified) }
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        let snapshot = await read()
+        guard generation == refreshGeneration else { return }
+        apply(snapshot)
+    }
+
+    /// Keeps a purchase that grants Pro, and forgets one that a refund or revocation ended.
+    private func note(_ transaction: ProTransactionFacts) {
+        guard transaction.productID == ProductIDs.annual else { return }
+        if transaction.revocationDate != nil {
+            revocations[transaction.originalID] = transaction
         }
-        let statuses = (try? await Product.SubscriptionInfo.status(for: ProductIDs.groupID)) ?? []
-        access = resolve(entitlement: entitlement, statuses: statuses)
+        if Self.isEntitling(transaction) {
+            if recentPurchase == nil || transaction.purchaseDate >= recentPurchase!.purchaseDate {
+                recentPurchase = transaction
+            }
+        } else if recentPurchase?.originalID == transaction.originalID {
+            recentPurchase = nil
+        }
+    }
+
+    /// Writes the access a read gives, counting a recent purchase StoreKit doesn't list yet.
+    private func apply(_ snapshot: ProSnapshot) {
+        var entitlement = snapshot.entitlement
+        // A stale entitlement for a purchase since refunded or revoked doesn't count.
+        if let listed = entitlement, let revoked = revocations[listed.originalID],
+           revoked.purchaseDate >= listed.purchaseDate {
+            entitlement = nil
+        }
+        if let recent = recentPurchase {
+            let endedSince = snapshot.statuses.contains {
+                $0.transaction.originalID == recent.originalID
+                    && ($0.state == .expired || $0.state == .revoked)
+                    && $0.transaction.purchaseDate >= recent.purchaseDate
+            }
+            let caughtUp = snapshot.entitlement.map {
+                $0.originalID == recent.originalID && $0.purchaseDate >= recent.purchaseDate
+            } ?? false
+            if endedSince || caughtUp || !Self.isEntitling(recent) {
+                recentPurchase = nil
+            } else if entitlement == nil || recent.purchaseDate > entitlement!.purchaseDate {
+                entitlement = recent
+            }
+        }
+        access = Self.resolve(entitlement: entitlement, statuses: snapshot.statuses,
+                              hasPendingPurchase: hasPendingPurchase)
         if access.hasPro { hasPendingPurchase = false }
         hasLoaded = true
     }
 
-    /// The learner's verified, unrevoked and unexpired transaction for the subscription group.
-    private static func currentEntitlement() async -> Transaction? {
-        var latest: Transaction?
+    /// Reads StoreKit once: the newest verified, unrevoked entitlement for the annual
+    /// subscription, and the verified statuses of its group.
+    static func readStoreKit() async -> ProSnapshot {
+        var latest: ProTransactionFacts?
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result, isEntitling(transaction) else { continue }
-            if latest == nil || transaction.purchaseDate > latest!.purchaseDate { latest = transaction }
+            guard case .verified(let transaction) = result else { continue }
+            let facts = ProTransactionFacts(transaction)
+            guard isEntitling(facts, checksExpiry: false) else { continue }
+            if latest == nil || facts.purchaseDate > latest!.purchaseDate { latest = facts }
         }
-        return latest
+        let statuses = (try? await Product.SubscriptionInfo.status(for: ProductIDs.groupID)) ?? []
+        let verified = statuses.compactMap { status -> ProStatusFacts? in
+            guard case .verified(let transaction) = status.transaction else { return nil }
+            var willAutoRenew: Bool?
+            if case .verified(let info) = status.renewalInfo { willAutoRenew = info.willAutoRenew }
+            return ProStatusFacts(state: ProStatusFacts.State(status.state),
+                                  transaction: ProTransactionFacts(transaction),
+                                  willAutoRenew: willAutoRenew)
+        }
+        return ProSnapshot(entitlement: latest, statuses: verified)
     }
 
-    /// Whether a transaction is the annual subscription, not revoked and not expired.
-    private static func isEntitling(_ transaction: Transaction) -> Bool {
+    /// Whether a transaction is the annual subscription, not revoked and, when `checksExpiry`
+    /// is true, not expired.
+    ///
+    /// StoreKit's current entitlements already leave out lapsed subscriptions and keep one in
+    /// billing grace, whose expiration date has passed, so they skip the date check, as do
+    /// statuses, whose state says whether the subscription is active. Only a transaction
+    /// that arrives on its own is checked against the date.
+    static func isEntitling(_ transaction: ProTransactionFacts, checksExpiry: Bool = true, now: Date = .now) -> Bool {
         guard transaction.productID == ProductIDs.annual, transaction.revocationDate == nil else { return false }
-        if let expires = transaction.expirationDate, expires <= .now { return false }
+        if checksExpiry, let expires = transaction.expirationDate, expires <= now { return false }
         return true
     }
 
-    /// Combines the entitlement, which decides Pro, with the status, which describes it.
-    private func resolve(entitlement: Transaction?, statuses: [Product.SubscriptionInfo.Status]) -> ProAccess {
-        let verified = statuses.compactMap { status -> (state: Product.SubscriptionInfo.RenewalState, transaction: Transaction, renewal: Product.SubscriptionInfo.RenewalInfo?)? in
-            guard case .verified(let transaction) = status.transaction else { return nil }
-            var renewal: Product.SubscriptionInfo.RenewalInfo?
-            if case .verified(let info) = status.renewalInfo { renewal = info }
-            return (status.state, transaction, renewal)
+    /// Decides the learner's access from one read.
+    ///
+    /// An entitlement grants Pro. Without one, a verified status that says subscribed or in
+    /// grace still grants it; billing retry alone doesn't, since Apple has stopped access
+    /// then. Pro is said to have ended only when a status says expired or revoked.
+    static func resolve(entitlement: ProTransactionFacts?, statuses: [ProStatusFacts],
+                        hasPendingPurchase: Bool) -> ProAccess {
+        // An entitlement the matching status says has since been revoked or has expired is
+        // stale: StoreKit's lists can disagree for a moment, and the ending wins.
+        let entitlement = entitlement.flatMap { listed -> ProTransactionFacts? in
+            let ended = statuses.contains {
+                $0.transaction.originalID == listed.originalID
+                    && ($0.state == .revoked || $0.state == .expired)
+                    && $0.transaction.purchaseDate >= listed.purchaseDate
+            }
+            return ended ? nil : listed
         }
 
         if let entitlement {
             // Entitled: describe it from the status that matches, or plainly if there is none.
-            let match = verified.first { $0.transaction.originalID == entitlement.originalID }
-            let end = entitlement.expirationDate
+            let match = statuses.first { $0.transaction.originalID == entitlement.originalID }
             if match?.state == .inGracePeriod || match?.state == .inBillingRetryPeriod {
                 return .billingProblem
             }
-            // Cancelled comes before trial: a cancelled trial won't charge, so it must not
-            // say "Cancel before…".
-            if match?.renewal?.willAutoRenew == false { return .cancelledButActive(expires: end) }
-            if entitlement.offer?.type == .introductory { return .trial(ends: end) }
-            return .renewing(renews: end)
+            return describe(entitlement, willAutoRenew: match?.willAutoRenew)
+        }
+
+        let active = statuses.first {
+            ($0.state == .subscribed || $0.state == .inGracePeriod)
+                && isEntitling($0.transaction, checksExpiry: false)
+        }
+        if let active {
+            if active.state == .inGracePeriod { return .billingProblem }
+            return describe(active.transaction, willAutoRenew: active.willAutoRenew)
         }
 
         if hasPendingPurchase { return .purchasePending }
-        // Not entitled: say Pro ended when there is a subscription that lapsed.
-        if let ended = verified.first {
+        if let ended = statuses.first(where: { $0.state == .expired || $0.state == .revoked }) {
             return .expired(ended: ended.transaction.revocationDate ?? ended.transaction.expirationDate)
         }
         return .free
+    }
+
+    /// Describes an active subscription. Cancelled comes before trial: a cancelled trial
+    /// won't charge, so it must not say "Cancel before…".
+    private static func describe(_ transaction: ProTransactionFacts, willAutoRenew: Bool?) -> ProAccess {
+        if willAutoRenew == false { return .cancelledButActive(expires: transaction.expirationDate) }
+        if transaction.isIntroductory { return .trial(ends: transaction.expirationDate) }
+        return .renewing(renews: transaction.expirationDate)
     }
 
     // MARK: - Buying and restoring

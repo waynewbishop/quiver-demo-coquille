@@ -2033,6 +2033,27 @@ nonisolated struct FrenchGrammar: Grammar {
             }
             guard position < tokens.count else { continue }
 
+            // "je vais peux être aller": peut-être (maybe) written as two words. The fix is
+            // the adverb, never the infinitive, which would give "je vais pouvoir être aller".
+            // It's offered only when an infinitive follows, which the near future needs: in
+            // "je vais peut être fatigué" the fix alone would still be wrong, so the rule stays
+            // silent there rather than suggest broken French.
+            if ["peux", "peut"].contains(tokens[position].normalized), tokens[position].isAdjacentToNext,
+               position + 1 < tokens.count, tokens[position + 1].normalized == "être" {
+                guard tokens[position + 1].isAdjacentToNext, position + 2 < tokens.count,
+                      lexicon.isInfinitive(tokens[position + 2].normalized) else { continue }
+                let fix = matchingCase(of: tokens[position].text, "peut-être")
+                issues.append(issue(
+                    .lookAlike, .error, from: position, through: position + 1, in: tokens,
+                    replacement: fix,
+                    explanation: explanations.render(.wordChoice, [
+                        "note": "Peut-être (maybe) is one word, with a hyphen.", "fix": "peut-être"
+                    ]),
+                    source: "Conjugation rule · Lexique"
+                ))
+                continue
+            }
+
             let verbToken = tokens[position]
             let word = verbToken.normalized
             // A capital marks a name, and Lexique lists some as verb forms: Marie, Calais, Vienne.

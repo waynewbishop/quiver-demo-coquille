@@ -25,7 +25,12 @@ final class ProStoreTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "Coquille.storekit")
 
+    /// The StoreKit file is read from this Mac's checkout, so on an iPhone, which can't see
+    /// the Mac's disk, the tests that need it are skipped. The simulator and the Mac run them.
     private func makeSession() throws -> SKTestSession {
+        guard FileManager.default.fileExists(atPath: Self.configuration.path(percentEncoded: false)) else {
+            throw XCTSkip("Coquille.storekit isn't reachable on a device; StoreKit tests run on the simulator and the Mac.")
+        }
         let session = try SKTestSession(contentsOf: Self.configuration)
         session.resetToDefaultState()
         session.disableDialogs = true
@@ -134,5 +139,187 @@ final class ProStoreTests: XCTestCase {
         try session.refundTransaction(identifier: transaction.identifier)
         await refresh(store, until: { !$0.hasPro })
         XCTAssertFalse(store.hasPro)
+    }
+
+    // Billing grace keeps Pro on after the renewal date passes. StoreKit's current
+    // entitlements still list the subscription, though its expiration date is behind us,
+    // so access must come from the entitlement, not from the date.
+    func testBillingGraceKeepsPro() async throws {
+        let session = try makeSession()
+        session.billingGracePeriodIsEnabled = true
+        session.shouldEnterBillingRetryOnRenewal = true
+        try await session.buyProduct(identifier: ProductIDs.annual)
+        let store = ProStore(listensForUpdates: false)
+        await refresh(store, until: { $0.hasPro })
+        XCTAssertTrue(store.hasPro)
+
+        // The trial reaches its renewal, the payment fails, and the grace period begins.
+        try session.forceRenewalOfSubscription(productIdentifier: ProductIDs.annual)
+        await refresh(store, until: { $0.access == .billingProblem })
+        // On a Mac the test session can renew instead of entering billing retry. The grace
+        // logic itself is covered by testGraceAfterExpiryKeepsPro, which needs no session.
+        if case .renewing = store.access {
+            throw XCTSkip("The test session renewed instead of entering billing retry.")
+        }
+        XCTAssertEqual(store.access, .billingProblem)
+        XCTAssertTrue(store.hasPro)
+    }
+
+    // MARK: - Decisions from scripted reads (no StoreKit session, so they run everywhere)
+
+    private static let day: TimeInterval = 86_400
+
+    private static func facts(id: UInt64 = 1, bought: Date = Date.now.addingTimeInterval(-86_400),
+                              expires: Date? = Date.now.addingTimeInterval(13 * 86_400),
+                              revoked: Date? = nil, trial: Bool = true) -> ProTransactionFacts {
+        ProTransactionFacts(productID: ProductIDs.annual, originalID: id, purchaseDate: bought,
+                            expirationDate: expires, revocationDate: revoked, isIntroductory: trial)
+    }
+
+    private static func status(_ state: ProStatusFacts.State, _ transaction: ProTransactionFacts = ProStoreTests.facts(),
+                               renews: Bool? = true) -> ProStatusFacts {
+        ProStatusFacts(state: state, transaction: transaction, willAutoRenew: renews)
+    }
+
+    // The Mac bug: a purchase is verified, then later reads list neither the entitlement nor
+    // a status yet. Pro stays on.
+    func testPurchaseThenEmptyReadsKeepsPro() async {
+        let store = ProStore(listensForUpdates: false, read: { .empty })
+        await store.refresh(includingFacts: Self.facts())
+        guard case .trial = store.access else { return XCTFail("Expected a trial, got \(store.access)") }
+        await store.refresh()
+        await store.refresh()
+        XCTAssertTrue(store.hasPro)
+    }
+
+    // Entitlements empty but the status says subscribed: Pro, and never "Pro ended".
+    func testSubscribedStatusWithoutEntitlementIsPro() {
+        let access = ProStore.resolve(entitlement: nil, statuses: [Self.status(.subscribed)], hasPendingPurchase: false)
+        guard case .trial = access else { return XCTFail("Expected a trial, got \(access)") }
+    }
+
+    // In grace after the renewal date has passed, Pro stays on as a billing problem.
+    func testGraceAfterExpiryKeepsPro() {
+        let lapsed = Self.facts(expires: Date.now.addingTimeInterval(-Self.day), trial: false)
+        let access = ProStore.resolve(entitlement: nil, statuses: [Self.status(.inGracePeriod, lapsed)], hasPendingPurchase: false)
+        XCTAssertEqual(access, .billingProblem)
+        XCTAssertTrue(access.hasPro)
+    }
+
+    // Billing retry outside grace doesn't grant Pro, and doesn't say it ended either.
+    func testBillingRetryOutsideGraceIsNotPro() {
+        let lapsed = Self.facts(expires: Date.now.addingTimeInterval(-Self.day), trial: false)
+        let access = ProStore.resolve(entitlement: nil, statuses: [Self.status(.inBillingRetryPeriod, lapsed)], hasPendingPurchase: false)
+        XCTAssertEqual(access, .free)
+    }
+
+    // Pro ends only when StoreKit says expired or revoked, with the matching date.
+    func testExpiredOrRevokedEndsPro() {
+        let end = Date.now.addingTimeInterval(-Self.day)
+        let expired = ProStore.resolve(entitlement: nil,
+                                       statuses: [Self.status(.expired, Self.facts(expires: end))], hasPendingPurchase: false)
+        XCTAssertEqual(expired, .expired(ended: end))
+        let refund = Date.now.addingTimeInterval(-60)
+        let revoked = ProStore.resolve(entitlement: nil,
+                                       statuses: [Self.status(.revoked, Self.facts(revoked: refund))], hasPendingPurchase: false)
+        XCTAssertEqual(revoked, .expired(ended: refund))
+    }
+
+    // A refund verified after a purchase ends Pro, even though the purchase was kept.
+    func testRefundAfterPurchaseEndsPro() async {
+        let box = SnapshotBox()
+        let store = ProStore(listensForUpdates: false, read: { box.snapshot })
+        await store.refresh(includingFacts: Self.facts())
+        XCTAssertTrue(store.hasPro)
+        let refunded = Self.facts(revoked: .now)
+        box.snapshot = ProSnapshot(entitlement: nil, statuses: [Self.status(.revoked, refunded)])
+        await store.refresh(includingFacts: refunded)
+        XCTAssertFalse(store.hasPro)
+    }
+
+    // A revoked status and a stale entitlement for the same purchase: the revocation wins.
+    func testRevokedStatusBeatsStaleEntitlement() {
+        let bought = Date.now.addingTimeInterval(-Self.day)
+        let refund = Date.now.addingTimeInterval(-60)
+        let access = ProStore.resolve(
+            entitlement: Self.facts(bought: bought),
+            statuses: [Self.status(.revoked, Self.facts(bought: bought, revoked: refund), renews: false)],
+            hasPendingPurchase: false)
+        XCTAssertEqual(access, .expired(ended: refund))
+        XCTAssertFalse(access.hasPro)
+    }
+
+    // A verified revocation and a stale entitlement, with no status yet: Pro ends.
+    func testVerifiedRevocationBeatsStaleEntitlement() async {
+        let bought = Date.now.addingTimeInterval(-Self.day)
+        let store = ProStore(listensForUpdates: false,
+                             read: { ProSnapshot(entitlement: Self.facts(bought: bought), statuses: []) })
+        await store.refresh()
+        XCTAssertTrue(store.hasPro)
+        await store.refresh(includingFacts: Self.facts(bought: bought, revoked: .now))
+        XCTAssertFalse(store.hasPro)
+    }
+
+    // An older read that finishes last can't overwrite a newer purchase.
+    func testOlderReadCantUndoNewerPurchase() async {
+        let reader = ScriptedReader()
+        let store = ProStore(listensForUpdates: false, read: { await reader.read() })
+        let older = Task { await store.refresh() }
+        await reader.waitForReads(1)
+        let newer = Task { await store.refresh() }
+        await reader.waitForReads(2)
+        reader.answer(1, ProSnapshot(entitlement: nil, statuses: [Self.status(.subscribed)]))
+        await newer.value
+        XCTAssertTrue(store.hasPro)
+        reader.answer(0, .empty)
+        await older.value
+        XCTAssertTrue(store.hasPro)
+    }
+
+    // An older read that finishes last can't overwrite a newer refund.
+    func testOlderReadCantUndoNewerRefund() async {
+        let reader = ScriptedReader()
+        let store = ProStore(listensForUpdates: false, read: { await reader.read() })
+        let older = Task { await store.refresh() }
+        await reader.waitForReads(1)
+        let newer = Task { await store.refresh() }
+        await reader.waitForReads(2)
+        reader.answer(1, ProSnapshot(entitlement: nil, statuses: [Self.status(.revoked, Self.facts(revoked: .now))]))
+        await newer.value
+        XCTAssertFalse(store.hasPro)
+        reader.answer(0, ProSnapshot(entitlement: Self.facts(), statuses: []))
+        await older.value
+        XCTAssertFalse(store.hasPro)
+    }
+}
+
+/// Holds what the next StoreKit read returns.
+@MainActor
+private final class SnapshotBox {
+    var snapshot = ProSnapshot.empty
+}
+
+/// Answers each StoreKit read when the test says, so reads can finish out of order.
+@MainActor
+private final class ScriptedReader {
+    private var waiting: [CheckedContinuation<ProSnapshot, Never>?] = []
+
+    func read() async -> ProSnapshot {
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    /// Waits until `count` reads have started.
+    func waitForReads(_ count: Int) async {
+        var tries = 0
+        while waiting.count < count, tries < 1_000 {
+            await Task.yield()
+            tries += 1
+        }
+    }
+
+    /// Finishes read number `index`, counting from zero, with `snapshot`.
+    func answer(_ index: Int, _ snapshot: ProSnapshot) {
+        waiting[index]?.resume(returning: snapshot)
+        waiting[index] = nil
     }
 }
