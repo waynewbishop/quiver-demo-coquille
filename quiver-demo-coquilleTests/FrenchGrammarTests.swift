@@ -670,11 +670,11 @@ final class FrenchGrammarTests: XCTestCase {
         let model = try etOrEstModel()
         let lexicon = try XCTUnwrap(Self.pack).lexicon
         let cases: [(context: EtOrEstModel.Context, est: Double)] = [
-            (.init(earlier: ["il"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "il", next: "grand", afterNext: "."), 0.9928),
-            (.init(earlier: ["la", "maison"], clauseStartsTwoBefore: true, beforePrevious: "la", previous: "maison", next: "belle", afterNext: "."), 0.8984),
-            (.init(earlier: ["paul"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "paul", next: "marie", afterNext: "sont"), 0.0356),
-            (.init(earlier: ["j'", "aime", "le", "pain"], clauseStartsTwoBefore: false, beforePrevious: "le", previous: "pain", next: "le", afterNext: "fromage"), 0.0200),
-            (.init(earlier: ["il"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "il", next: "fatigué", afterNext: "et"), 0.9995)
+            (.init(earlier: ["il"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "il", next: "grand", afterNext: "."), 0.9881),
+            (.init(earlier: ["la", "maison"], clauseStartsTwoBefore: true, beforePrevious: "la", previous: "maison", next: "belle", afterNext: "."), 0.8664),
+            (.init(earlier: ["paul"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "paul", next: "marie", afterNext: "sont"), 0.0312),
+            (.init(earlier: ["j'", "aime", "le", "pain"], clauseStartsTwoBefore: false, beforePrevious: "le", previous: "pain", next: "le", afterNext: "fromage"), 0.0047),
+            (.init(earlier: ["il"], clauseStartsTwoBefore: true, beforePrevious: nil, previous: "il", next: "fatigué", afterNext: "et"), 0.9993)
         ]
         for (context, expected) in cases {
             XCTAssertEqual(model.estProbability(context, lexicon: lexicon), expected, accuracy: 0.005, "\(context)")
@@ -716,6 +716,15 @@ final class FrenchGrammarTests: XCTestCase {
 
     // The right word stays silent, including where the model is unsure.
     func testEtOrEstSilentOnCorrectFrench() throws {
+        // A first clause with its own verb doesn't make est wrong in the next one.
+        for text in [
+            "J'ai faim, mais le dîner est à six heures.",
+            "Nous avons regardé les lumières de Noël, ensuite ma famille est partie.",
+            "Il fait froid, mais le ciel est bleu."
+        ] {
+            let flags = try grammar().check(text).filter { $0.kind == .etOrEst || $0.kind == .meaning }
+            XCTAssertTrue(flags.isEmpty, text)
+        }
         XCTAssertEqual(try fixes("Il est grand."), [])
         XCTAssertEqual(try fixes("Il est fatigué et triste."), [])
         XCTAssertEqual(try fixes("Le chat et le chien dorment."), [])

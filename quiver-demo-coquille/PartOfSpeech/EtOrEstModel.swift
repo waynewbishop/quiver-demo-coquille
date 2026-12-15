@@ -38,6 +38,29 @@ nonisolated struct EtOrEstModel: Codable, Equatable, Sendable {
         let previous: String?
         let next: String?
         let afterNext: String?
+        /// The words before this one in its own clause, from just after the last
+        /// punctuation, clause reset word or clause word; `nil` means the same as `earlier`.
+        var clauseEarlier: [String]? = nil
+    }
+
+    /// Words that start a new clause, as punctuation does, matching the Notebook's
+    /// list. A subject and verb before one of them belong to another clause: in
+    /// "J'ai faim, mais le dîner est à six heures", j'ai isn't est's clause's verb.
+    static let clauseResetWords: Set<String> = ["mais", "et", "ou", "donc", "car", "ensuite", "puis"]
+
+    /// Whether a word ends one clause and opens the next: punctuation, or mais, et and the like.
+    static func endsClause(_ word: String) -> Bool {
+        isMark(word) || clauseResetWords.contains(word)
+    }
+
+    /// The words before `index` in its own clause, back to the sentence's start or to the
+    /// last word that ends a clause or opens one (que, qui…), which is left out.
+    func clauseBefore(_ words: [String], _ index: Int) -> [String] {
+        var start = index
+        while start > 0, !Self.endsClause(words[start - 1]), !clauseWords.contains(words[start - 1]) {
+            start -= 1
+        }
+        return Array(words[start..<index])
     }
 
     /// Where the training data came from, and its licence.
@@ -142,13 +165,16 @@ nonisolated struct EtOrEstModel: Codable, Equatable, Sendable {
         row.append(opensWithSubject ? 1.0 : 0.0)
         // "un chat et un chien" or "le chat est un animal": a noun phrase on each side.
         row.append(nounBefore && (context.next.map(determiners.contains) ?? false) ? 1.0 : 0.0)
-        // What came earlier in the sentence: a question word asks for est, and a subject
-        // that already has its verb leaves room only for et.
+        // What came earlier: a question word anywhere in the sentence asks for est, and a
+        // subject that already has its verb in this same clause leaves room only for et.
+        // A clause before a comma, mais or que has its own verb.
         let beforeLast = context.earlier.dropLast()
+        let clauseBeforeLast = (context.clauseEarlier ?? context.earlier).dropLast()
         row.append(context.earlier.contains(where: questionWords.contains) ? 1.0 : 0.0)
-        row.append(beforeLast.contains(where: subjectPronouns.contains) ? 1.0 : 0.0)
+        row.append(clauseBeforeLast.contains(where: subjectPronouns.contains) ? 1.0 : 0.0)
+        let clauseHasVerb = clauseBeforeLast.contains { Self.canOnlyBeVerb($0, lexicon: lexicon) }
+        row.append(clauseHasVerb ? 1.0 : 0.0)
         let onlyVerb = beforeLast.contains { Self.canOnlyBeVerb($0, lexicon: lexicon) }
-        row.append(onlyVerb ? 1.0 : 0.0)
         // "La station de métro ? au bout de la rue": everything so far is one noun phrase
         // with no verb, still waiting for its verb.
         let onlyNounPhrase = context.earlier.contains(where: determiners.contains)

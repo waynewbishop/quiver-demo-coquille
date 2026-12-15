@@ -3706,11 +3706,12 @@ nonisolated struct FrenchGrammar: Grammar {
             }
             let context = EtOrEstModel.Context(
                 earlier: Array(words[..<place.index]),
-                clauseStartsTwoBefore: word(-3).map(EtOrEstModel.isMark) ?? true,
+                clauseStartsTwoBefore: word(-3).map(EtOrEstModel.endsClause) ?? true,
                 beforePrevious: word(-2),
                 previous: word(-1),
                 next: word(1),
-                afterNext: word(2)
+                afterNext: word(2),
+                clauseEarlier: etOrEstModel.clauseBefore(words, place.index)
             )
             if written == "est", etOrEstModel.isOpenQuestion(context, lexicon: lexicon) { continue }
             let est = etOrEstModel.estProbability(context, lexicon: lexicon)
