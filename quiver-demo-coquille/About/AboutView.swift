@@ -261,9 +261,9 @@ private func french(_ string: String) -> AttributedString {
 }
 
 extension Bundle {
-    /// The version and build, as in "0.1.0 Beta (2)".
+    /// The version and build, as in "0.2.0 Beta (1)".
     var versionAndBuild: String {
-        let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+        let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0"
         let build = infoDictionary?["CFBundleVersion"] as? String
         return Bundle.versionLabel(version: version, build: build)
     }
