@@ -757,7 +757,7 @@
 			repositoryURL = "https://github.com/waynewbishop/quiver";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.7.0;
+				minimumVersion = 1.8.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

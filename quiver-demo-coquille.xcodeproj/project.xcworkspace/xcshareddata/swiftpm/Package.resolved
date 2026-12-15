@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/waynewbishop/quiver",
       "state" : {
-        "revision" : "f28e4c51d934b98f0cbb212a1e920ed17839cab4",
-        "version" : "1.7.0"
+        "revision" : "482e12bc89e948b64c33b49029f48dcdec7472cb",
+        "version" : "1.8.0"
       }
     }
   ],
