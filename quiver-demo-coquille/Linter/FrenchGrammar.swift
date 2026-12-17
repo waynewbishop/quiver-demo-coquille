@@ -4178,6 +4178,9 @@ extension FrenchGrammar {
                   !["il", "j'"].contains(tokens[subjectIndex].normalized),
                   !hasPastVerb(in: range, of: tokens),
                   !tokens[range].contains(where: { Self.presentMarkers.contains($0.normalized) }),
+                  // "Hier, je marche dans la rue quand un homme m'aborde" is a narrative present,
+                  // which tells a story in the present on purpose: a second event marks it.
+                  !tokens[range].contains(where: { Self.narrativeLinks.contains($0.normalized) }),
                   let reading = onlyReading(of: tokens[verbIndex]),
                   reading.codes.contains("ip" + person),
                   !reading.codes.contains(where: { $0.hasPrefix("ii") || $0.hasPrefix("if") || $0.hasPrefix("cp") }),
@@ -4200,6 +4203,11 @@ extension FrenchGrammar {
         }
         return issues
     }
+
+    /// Words that join a second event to the first, which marks a story told in the present.
+    private static let narrativeLinks: Set<String> = [
+        "quand", "lorsque", "lorsqu'", "soudain", "puis", "alors", "tandis", "coup"
+    ]
 
     /// Flags "il y a" with a duration right after a present verb, where French says depuis:
     /// "je télétravaille il y a trois ans" → "depuis trois ans".
@@ -4341,6 +4349,9 @@ extension FrenchGrammar {
             guard ["se", "s'", "nous", "vous", "me", "m'", "te", "t'"].contains(tokens[index].normalized),
                   tokens[index].isAdjacentToNext, Self.etreForms.contains(tokens[index + 1].normalized),
                   tokens[index + 1].isAdjacentToNext else { continue }
+            // "les lettres qu'elles se sont écrites": a direct object before the verb, through
+            // que, makes the participle agree, so a relative clause is left alone.
+            if (max(0, index - 3)..<index).contains(where: { ["que", "qu'"].contains(tokens[$0].normalized) }) { continue }
             let participle = tokens[index + 2]
             let readings = lexicon.participles(participle.normalized)
             guard readings.count == 1, let reading = readings.first,
