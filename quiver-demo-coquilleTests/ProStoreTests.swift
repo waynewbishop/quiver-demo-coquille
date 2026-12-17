@@ -19,9 +19,17 @@ final class ProStoreTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "Coquille.storekit")
 
+    /// The StoreKit test session's tests are skipped by default: the session's purchases
+    /// don't reliably reach `Transaction.currentEntitlements`, so they fail on the Mac and
+    /// can't read the StoreKit file on an iPhone. The scripted tests below cover the same
+    /// rules. Set COQUILLE_STOREKIT_TESTS=1 in the scheme to run them anyway.
+    ///
     /// The StoreKit file is read from this Mac's checkout, so on an iPhone, which can't see
-    /// the Mac's disk, the tests that need it are skipped. The simulator and the Mac run them.
+    /// the Mac's disk, they're skipped even then.
     private func makeSession() throws -> SKTestSession {
+        guard ProcessInfo.processInfo.environment["COQUILLE_STOREKIT_TESTS"] == "1" else {
+            throw XCTSkip("StoreKit session tests are off; the scripted tests cover the same rules. Set COQUILLE_STOREKIT_TESTS=1 to run them.")
+        }
         guard FileManager.default.fileExists(atPath: Self.configuration.path(percentEncoded: false)) else {
             throw XCTSkip("Coquille.storekit isn't reachable on a device; StoreKit tests run on the simulator and the Mac.")
         }

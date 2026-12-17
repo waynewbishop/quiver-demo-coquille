@@ -20,6 +20,11 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
     case agreementGenderAndNumber
     case spelling
     case unknownWord
+    case accentMissing
+    case accentExtra
+    case accentWrong
+    case accentNeverUsed
+    case accentCheck
     case runTogether
     case lookAlike
     case enArticle
@@ -84,6 +89,9 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
         case .agreementGender, .agreementNumber, .agreementGenderAndNumber: ["noun", "gender", "number"]
         case .spelling: ["word", "suggestion", "where"]
         case .unknownWord: ["word"]
+        case .accentMissing, .accentExtra, .accentWrong: ["word", "suggestion"]
+        case .accentNeverUsed: ["word", "letter", "suggestion"]
+        case .accentCheck: ["word"]
         case .runTogether: ["word", "fix"]
         case .lookAlike, .wordChoice, .preposition: ["note", "fix"]
         case .placePreposition: ["place", "reason", "fix"]

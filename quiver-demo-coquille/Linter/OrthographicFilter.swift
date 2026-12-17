@@ -32,33 +32,187 @@ struct OrthographicFilter: LinguisticFilter {
     /// are ranked: two exact lexicon words are stronger evidence than a guess a letter or
     /// two away, and the system never suggests a space.
     func evaluate(_ context: LintContext) -> [Issue] {
-        spellChecker.misspellings(in: context.text).compactMap { misspelling in
-            guard !knows(misspelling.word) else { return nil }
-            if mayBeRunTogether(misspelling, in: context.text), let fix = runTogetherFix(for: misspelling.word) {
-                return runTogetherIssue(misspelling, fix: fix)
+        let misspellings = spellChecker.misspellings(in: context.text)
+        var issues = misspellings.compactMap { issue(for: $0, in: context) }
+
+        // The system spellchecker passes over some accent slips, such as a lone "á", so
+        // every word Lexique doesn't know is also checked against the accented spellings it
+        // does know. A word the system already reported is left to the issue above.
+        let reported = misspellings.map { $0.offset..<($0.offset + $0.word.count) }
+        for token in context.tokens where !reported.contains(where: { $0.overlaps(token.offset..<token.end) }) {
+            // An elided article, as in l', is checked with the word after it.
+            guard !token.normalized.hasSuffix("'") else { continue }
+            // A capital in mid-sentence marks a name, as in "Rene", which isn't a slip for René.
+            if token.text.first?.isUppercase == true && !Self.opensSentence(at: token.offset, in: context.text) {
+                continue
             }
-            let frenchGuesses = misspelling.guesses.filter(isFrenchGuess)
-            // Quiver ranks the French guesses by letter-pair similarity to the typo.
-            guard let best = SuggestionRanker.ranked(frenchGuesses, for: misspelling.word).first else {
-                return unknownWordIssue(misspelling)
+            if let issue = accentIssue(typed: token.text, at: token.offset, in: context, reportedBySystem: false) {
+                issues.append(issue)
             }
-            let explanation = explanations.render(.spelling, [
-                "word": misspelling.word,
-                "suggestion": best,
-                "where": Self.changedPart(of: misspelling.word, toReach: best)
-            ])
-            return Issue(
-                kind: .spelling,
-                severity: .error,
-                offset: misspelling.offset,
-                length: misspelling.word.count,
-                original: misspelling.word,
-                replacement: best,
-                reason: explanation.reason,
-                hint: explanation.hint,
-                source: "System spellcheck · ranked by Quiver"
-            )
         }
+        return issues
+    }
+
+    /// The issue for one word the system spellchecker reports, or nil when Lexique knows it.
+    private func issue(for misspelling: Misspelling, in context: LintContext) -> Issue? {
+        guard !knows(misspelling.word) else { return nil }
+        if mayBeRunTogether(misspelling, in: context.text), let fix = runTogetherFix(for: misspelling.word) {
+            return runTogetherIssue(misspelling, fix: fix)
+        }
+        let frenchGuesses = misspelling.guesses.filter(isFrenchGuess)
+        // Quiver ranks the French guesses by letter-pair similarity to the typo.
+        guard let best = SuggestionRanker.ranked(frenchGuesses, for: misspelling.word).first else {
+            // With no French guess from the system, Lexique may still know the word with
+            // other accents, as in "pére" for père.
+            return accentIssue(typed: misspelling.word, at: misspelling.offset, in: context, reportedBySystem: true)
+                ?? unknownWordIssue(misspelling)
+        }
+        let changed = Self.changedPart(of: misspelling.word, toReach: best)
+        // An accent-only fix gets the accent check's wording, which says which accent is
+        // wrong, and picks à or a by the words around it.
+        if changed == Self.accentsPart,
+           let accent = accentIssue(typed: misspelling.word, at: misspelling.offset, in: context, reportedBySystem: true, fallback: best),
+           accent.replacement != nil {
+            return accent
+        }
+        let explanation = explanations.render(.spelling, [
+            "word": misspelling.word,
+            "suggestion": best,
+            "where": changed
+        ])
+        return Issue(
+            // A fix that only changes accents counts as an accent slip in the learner's
+            // weak spots, not a spelling one, even where Lexique lacks the word, as après-midi.
+            kind: changed == Self.accentsPart ? .accent : .spelling,
+            severity: .error,
+            offset: misspelling.offset,
+            length: misspelling.word.count,
+            original: misspelling.word,
+            replacement: best,
+            reason: explanation.reason,
+            hint: explanation.hint,
+            source: "System spellcheck · ranked by Quiver"
+        )
+    }
+
+    // MARK: - Accents
+
+    /// What `changedPart(of:toReach:)` says when only the accents differ.
+    static let accentsPart = "the accents"
+
+    /// The accented letters French writes. Any other mark, such as the acute on á or ó,
+    /// is never French.
+    static let frenchMarkedLetters = Set("àâäéèêëîïôöùûüÿç")
+
+    /// An accent issue for `typed` when Lexique doesn't know it but knows the same letters
+    /// with other accents, cedillas or diaereses, as in "trés", "ecole", "garcon" or "á".
+    ///
+    /// Missing, extra and wrong accents are all caught, and a mark French never uses is
+    /// named. Where Lexique knows several spellings and none stands out, as tête, tète
+    /// and tété for "tete", the word is flagged without a fix only when the system
+    /// spellchecker reported it or its accent is never French; otherwise it's left alone.
+    ///
+    /// `fallback`, the system's best guess, settles a tie, as tête for "tete".
+    private func accentIssue(
+        typed: String, at offset: Int, in context: LintContext, reportedBySystem: Bool, fallback: String? = nil
+    ) -> Issue? {
+        guard !knows(typed) else { return nil }
+        // "L'ecole": the elided article stays as typed, and the word behind it is checked.
+        let word = Self.withoutElision(typed)
+        guard !word.isEmpty, word.count <= typed.count,
+              word.allSatisfy({ $0.isLetter || $0 == "-" || $0 == "'" }) else { return nil }
+        let prefix = String(typed.prefix(typed.count - word.count))
+        let typedWord = String(typed.suffix(word.count))
+
+        let spellings = lexicon.accentedSpellings(of: word)
+        guard !spellings.isEmpty else { return nil }
+        let foreignMark = word.first { Self.isMarked($0) && !Self.frenchMarkedLetters.contains($0) }
+        let tieBreak = fallback.map(Self.withoutElision).flatMap { guess in spellings.contains(guess) ? guess : nil }
+        let pick = Self.likeliestSpelling(of: word, among: spellings, after: previousWord(before: offset, in: context)) ?? tieBreak
+
+        guard let pick else {
+            guard reportedBySystem || foreignMark != nil else { return nil }
+            let explanation = explanations.render(.accentCheck, ["word": typed])
+            return accentIssue(typed, at: offset, fix: nil, severity: .error, explanation: explanation)
+        }
+
+        let fix = prefix + Self.matchingCase(pick, of: typedWord)
+        let explanation: Explanation
+        if let foreignMark {
+            explanation = explanations.render(.accentNeverUsed, ["word": typed, "letter": String(foreignMark), "suggestion": fix])
+        } else {
+            explanation = explanations.render(Self.accentMistake(from: word, to: pick), ["word": typed, "suggestion": fix])
+        }
+        // A word the system spellchecker let through is a warning, unless its accent is never French.
+        let severity: Severity = reportedBySystem || foreignMark != nil ? .error : .warning
+        return accentIssue(typed, at: offset, fix: fix, severity: severity, explanation: explanation)
+    }
+
+    /// An accent issue over `typed` at `offset`.
+    private func accentIssue(_ typed: String, at offset: Int, fix: String?, severity: Severity, explanation: Explanation) -> Issue {
+        Issue(
+            kind: .accent,
+            severity: severity,
+            offset: offset,
+            length: typed.count,
+            original: typed,
+            replacement: fix,
+            reason: explanation.reason,
+            hint: explanation.hint,
+            source: "Lexique · accents"
+        )
+    }
+
+    /// The normalized word just before character `offset`, or nil at the start of the text.
+    private func previousWord(before offset: Int, in context: LintContext) -> String? {
+        context.tokens.last { $0.end <= offset }?.normalized
+    }
+
+    /// Whether `character` carries an accent, a cedilla or a diaeresis.
+    static func isMarked(_ character: Character) -> Bool {
+        let letter = String(character)
+        return Lexicon.withoutMarks(letter) != letter
+    }
+
+    /// The spelling among `spellings` the learner most likely meant by `word`, or nil
+    /// when none stands out.
+    ///
+    /// A lone á or â is à, except where only the verb avoir fits, as in "il á faim".
+    /// Otherwise the spelling that keeps a mark wherever the learner put one, and none
+    /// where they didn't, wins: "éléve" is élève rather than élevé.
+    static func likeliestSpelling(of word: String, among spellings: [String], after previous: String?) -> String? {
+        if spellings.count == 1 {
+            return spellings[0]
+        }
+        if Set(spellings) == ["a", "à"] {
+            return ["il", "elle", "on", "ça", "cela", "qui", "y"].contains(previous ?? "") ? "a" : "à"
+        }
+        let letters = Array(word)
+        let scored = spellings.map { spelling in
+            (spelling, zip(letters, Array(spelling)).filter { isMarked($0) == isMarked($1) }.count)
+        }
+        guard let best = scored.map({ $0.1 }).max() else { return nil }
+        let top = scored.filter { $0.1 == best }
+        return top.count == 1 ? top[0].0 : nil
+    }
+
+    /// Which accent slip turns `word` into `fix`: a mark missing, one too many, or a wrong
+    /// one, which includes a mark on the wrong letter.
+    static func accentMistake(from word: String, to fix: String) -> ExplanationKey {
+        var missing = false
+        var extra = false
+        var wrong = false
+        for (typed, correct) in zip(Array(word.lowercased()), Array(fix.lowercased())) where typed != correct {
+            switch (isMarked(typed), isMarked(correct)) {
+            case (false, true): missing = true
+            case (true, false): extra = true
+            default: wrong = true
+            }
+        }
+        if wrong || (missing && extra) {
+            return .accentWrong
+        }
+        return missing ? .accentMissing : .accentExtra
     }
 
     /// Where `word` must change to become `suggestion`, as the hint names it: "the accents",
@@ -71,7 +225,7 @@ struct OrthographicFilter: LinguisticFilter {
         let fix = Array(suggestion.lowercased())
         let unaccented: (String) -> String = { $0.folding(options: .diacriticInsensitive, locale: Locale(identifier: "fr")).lowercased() }
         if typo != fix && unaccented(word) == unaccented(suggestion) {
-            return "the accents"
+            return accentsPart
         }
 
         var sharedStart = 0

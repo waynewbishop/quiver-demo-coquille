@@ -79,7 +79,7 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
         case .elision: "Elision (j'aime)"
         case .agreement: "Adjective agreement"
         case .lookAlike: "Look-alike words (ça va)"
-        case .accent: "Accents (a vs. à)"
+        case .accent: "Accents (à, é, ç)"
         case .auxiliary: "Être or avoir (je suis allé)"
         case .participle: "Past participles (il a mangé)"
         case .tense: "Tense (il faisait beau)"
