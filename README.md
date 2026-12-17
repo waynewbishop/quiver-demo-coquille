@@ -86,3 +86,15 @@ and Christophe Pallier, licensed
 bundled `fr.lexicon.json` carries the same license. The fonts are
 [IBM Plex](https://github.com/IBM/plex), licensed under the SIL Open Font
 License 1.1.
+
+## License
+
+Coquille's source code is licensed under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). You're welcome to read it,
+learn from it, change it and share it for any noncommercial purpose. Selling it,
+or publishing an app built from it, needs written permission. Versions published
+before this change stay under the Apache License 2.0 they were released with.
+
+The Lexique word data and the IBM Plex fonts keep their own licenses, listed
+above. The Coquille name and shell icon are trademarks: see
+[TRADEMARKS.md](TRADEMARKS.md).

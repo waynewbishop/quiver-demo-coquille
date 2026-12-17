@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 Wayne W Bishop. All rights reserved.
+# Copyright 2026 Arbutus Software Corporation. All rights reserved.
 #
 # Runs the Explain evaluation and opens its report in the browser.
 #
