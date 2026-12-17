@@ -102,7 +102,7 @@ struct PaintingView: View {
 }
 
 /// The painting filling the space it's given, cropped to fit.
-private struct FilledPainting: View {
+struct FilledPainting: View {
     let tableau: Tableau?
 
     var body: some View {
@@ -115,7 +115,7 @@ private struct FilledPainting: View {
 // MARK: - Shared pieces
 
 /// A spaced Plex Mono label such as "TABLEAU DU JOUR".
-private struct MonoLabel: View {
+struct MonoLabel: View {
     let text: String
     var size: Double = 9
 
@@ -142,7 +142,7 @@ private struct PaintingTitle: View {
 }
 
 /// The blue "Touchez pour écrire" that tells the learner a tap starts writing.
-private struct TapToWrite: View {
+struct TapToWrite: View {
     var size: Double = 12
 
     var body: some View {

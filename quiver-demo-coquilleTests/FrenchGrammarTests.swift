@@ -756,6 +756,10 @@ final class FrenchGrammarTests: XCTestCase {
     // After a noun, nous or vous before a third-person verb is the object, not the subject.
     func testNousAndVousAsObjectsAfterANoun() throws {
         XCTAssertEqual(try fixes("Le facteur nous a donné une lettre."), [])
+        // The participle agrees with the object before avoir (Codex B2 audit, Dec 17).
+        XCTAssertEqual(try fixes("La mairie nous a consultés lundi."), [])
+        XCTAssertEqual(try fixes("La mairie vous a consultées lundi."), [])
+        XCTAssertEqual(try fixes("Si la mairie nous avait consultés plus tôt, nous aurions pu proposer une autre solution."), [])
         XCTAssertEqual(try fixes("Mes amis nous ont parlé."), [])
         XCTAssertEqual(try fixes("Cette dame vous regarde."), [])
         XCTAssertEqual(try fixes("Nous va au marché."), ["va → allons"])

@@ -56,6 +56,46 @@ final class AccentTests: XCTestCase {
         XCTAssertEqual(try accentIssues(in: "Il y á un chat.").first?.replacement, "a")
     }
 
+    // A comma ends the clause: qui before it says nothing about á after it (Codex audit, Dec 17).
+    func testCommaBreaksTheAvoirContext() throws {
+        let issue = try XCTUnwrap(accentIssues(in: "Qui, á ton avis, va gagner ?").first)
+        XCTAssertEqual(issue.replacement, "à")
+        XCTAssertEqual(issue.severity, .error)
+    }
+
+    // After ça, a place or a name next means à; either way it stays a warning (Codex audit, Dec 17).
+    func testAAfterCaBeforeAPlaceIsTheProposition() throws {
+        let issue = try XCTUnwrap(accentIssues(in: "Fais ça á Paris.").first)
+        XCTAssertEqual(issue.replacement, "à")
+        XCTAssertEqual(issue.severity, .warning)
+        XCTAssertEqual(OrthographicFilter.likeliestSpelling(of: "á", among: ["a", "à"], after: "ça", beforeName: true), "à")
+        XCTAssertEqual(OrthographicFilter.likeliestSpelling(of: "á", among: ["a", "à"], after: "ça"), "a")
+    }
+
+    // A system guess that isn't an accent fix can't turn the a/à warning into an error.
+    func testOtherGuessCantMakeAmbiguousAnError() throws {
+        let checker = FakeSpellChecker(results: [Misspelling(offset: 8, word: "á", guesses: ["as", "à", "a"])])
+        let issues = try linter(checker).lint("Fais ça á Paris.")
+        XCTAssertTrue(issues.allSatisfy { $0.severity != .error }, "\(issues.map(\.original))")
+    }
+
+    // Télétravailler comes from Tools/fr.verb-overrides.json, so its forms aren't spelling
+    // mistakes (Codex B2 audit, Dec 17).
+    func testTeletravaillerIsKnown() throws {
+        let checker = FakeSpellChecker(results: [Misspelling(offset: 3, word: "télétravaille", guesses: ["télétravail"])])
+        XCTAssertTrue(try linter(checker).lint("Je télétravaille depuis trois ans.").isEmpty)
+        let pack = try LanguagePack.french()
+        XCTAssertTrue(pack.lexicon.contains("télétravaillons"))
+        XCTAssertTrue(pack.lexicon.contains("télétravaillé"))
+    }
+
+    // After qui, a and à could both be meant, so the fix is a warning that never blocks.
+    func testAmbiguousAAfterQuiIsAWarning() throws {
+        let issue = try XCTUnwrap(accentIssues(in: "C'est lui qui á gagné.").first)
+        XCTAssertEqual(issue.replacement, "a")
+        XCTAssertEqual(issue.severity, .warning)
+    }
+
     // An acute on o, i or u is never French either.
     func testOtherForeignAccents() throws {
         let issue = try XCTUnwrap(accentIssues(in: "Il est trés grand et trés fórt.").last)

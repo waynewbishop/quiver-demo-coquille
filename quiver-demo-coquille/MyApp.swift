@@ -29,6 +29,8 @@ import AppKit
         WindowGroup {
             ContentView(stats: stats, journal: journal)
                 .environment(proStore)
+                // Keeps the progress widgets' snapshot up to date.
+                .modifier(ProgressPublishing(stats: stats, journal: journal, proStore: proStore))
         }
         .commands {
             FileCommands()

@@ -253,6 +253,56 @@ for form in conjugations.keys {
     conjugations[form]?.sort { $0[0] < $1[0] }
 }
 
+// MARK: - Verb overrides
+
+// Tools/fr.verb-overrides.json, when present, adds verbs Lexique 3.83 lacks, each
+// conjugated like a verb it has with a prefix added, as télétravailler from travailler.
+// Every form, participle and conjugation code of the model verb is copied with the prefix.
+
+/// The hand-checked verbs in `fr.verb-overrides.json`.
+struct VerbOverrides: Codable {
+    struct Derived: Codable {
+        /// The verb Lexique has, conjugated the same way, as "travailler".
+        let model: String
+        /// What goes before each of its forms, as "télé".
+        let prefix: String
+    }
+    /// New verb → how to derive it, as "télétravailler" → travailler with "télé".
+    let derived: [String: Derived]
+}
+
+var verbOverrides = 0
+if let overridesData = FileManager.default.contents(atPath: "Tools/fr.verb-overrides.json") {
+    let overrides = try JSONDecoder().decode(VerbOverrides.self, from: overridesData)
+    for (verb, rule) in overrides.derived.sorted(by: { $0.key < $1.key }) {
+        let modelStem = String(rule.model.dropLast(2))
+        var copied = 0
+        for (form, entries) in conjugations {
+            for entry in entries where entry[0] == rule.model {
+                conjugations[rule.prefix + form, default: []].append([verb, entry[1]])
+                verbs.insert(rule.prefix + form)
+                copied += 1
+            }
+        }
+        for (form, entries) in participles {
+            for entry in entries where entry[0] == rule.model {
+                participles[rule.prefix + form, default: []].append([verb, entry[1]])
+                verbs.insert(rule.prefix + form)
+                copied += 1
+            }
+        }
+        // The infinitive and the present participle, which carry no person code.
+        for form in [rule.model, modelStem + "ant"] where verbs.contains(form) {
+            verbs.insert(rule.prefix + form)
+        }
+        guard copied > 0 else {
+            FileHandle.standardError.write(Data("verb override \(verb): no forms of \(rule.model)\n".utf8))
+            exit(1)
+        }
+        verbOverrides += 1
+    }
+}
+
 // MARK: - Ligature spellings
 
 // Lexique writes œ as oe (soeur, coeur, oeuf), but learners type sœur. Apple's French

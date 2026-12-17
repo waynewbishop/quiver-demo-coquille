@@ -60,6 +60,13 @@ struct OrthographicFilter: LinguisticFilter {
             return runTogetherIssue(misspelling, fix: fix)
         }
         let frenchGuesses = misspelling.guesses.filter(isFrenchGuess)
+        // A lone á or â is a or à, whatever else the system guesses, so the accent check
+        // decides it and its context rules, such as a warning where both fit, always apply.
+        if Set(lexicon.accentedSpellings(of: Self.withoutElision(misspelling.word))) == ["a", "à"],
+           let accent = accentIssue(typed: misspelling.word, at: misspelling.offset, in: context, reportedBySystem: true),
+           accent.replacement != nil {
+            return accent
+        }
         // Quiver ranks the French guesses by letter-pair similarity to the typo.
         guard let best = SuggestionRanker.ranked(frenchGuesses, for: misspelling.word).first else {
             // With no French guess from the system, Lexique may still know the word with
@@ -128,7 +135,9 @@ struct OrthographicFilter: LinguisticFilter {
         guard !spellings.isEmpty else { return nil }
         let foreignMark = word.first { Self.isMarked($0) && !Self.frenchMarkedLetters.contains($0) }
         let tieBreak = fallback.map(Self.withoutElision).flatMap { guess in spellings.contains(guess) ? guess : nil }
-        let pick = Self.likeliestSpelling(of: word, among: spellings, after: previousWord(before: offset, in: context)) ?? tieBreak
+        let previous = previousWord(before: offset, in: context)
+        let pick = Self.likeliestSpelling(of: word, among: spellings, after: previous,
+                                          beforeName: nameFollows(offset + typed.count, in: context)) ?? tieBreak
 
         guard let pick else {
             guard reportedBySystem || foreignMark != nil else { return nil }
@@ -144,7 +153,9 @@ struct OrthographicFilter: LinguisticFilter {
             explanation = explanations.render(Self.accentMistake(from: word, to: pick), ["word": typed, "suggestion": fix])
         }
         // A word the system spellchecker let through is a warning, unless its accent is never French.
-        let severity: Severity = reportedBySystem || foreignMark != nil ? .error : .warning
+        // Where a or à could both be meant, the fix is a warning, so a guess never blocks.
+        let ambiguous = Set(spellings) == ["a", "à"] && Self.ambiguousBeforeA.contains(previous ?? "")
+        let severity: Severity = (reportedBySystem || foreignMark != nil) && !ambiguous ? .error : .warning
         return accentIssue(typed, at: offset, fix: fix, severity: severity, explanation: explanation)
     }
 
@@ -163,10 +174,35 @@ struct OrthographicFilter: LinguisticFilter {
         )
     }
 
-    /// The normalized word just before character `offset`, or nil at the start of the text.
+    /// The normalized word just before character `offset` in the same clause, or nil at the
+    /// start of the text or after punctuation, as in "Qui, á ton avis…", where qui isn't
+    /// the subject of a verb a.
     private func previousWord(before offset: Int, in context: LintContext) -> String? {
-        context.tokens.last { $0.end <= offset }?.normalized
+        guard let previous = context.tokens.last(where: { $0.end <= offset }) else { return nil }
+        let characters = Array(context.text)
+        guard previous.end <= offset, offset <= characters.count else { return nil }
+        let between = characters[previous.end..<offset]
+        return between.contains(where: { Self.clauseBreaks.contains($0) || $0.isNewline }) ? nil : previous.normalized
     }
+
+    /// Whether the next word in the same clause after character `offset` starts with a
+    /// capital, as Paris in "Fais ça á Paris": a place or a name, which takes à.
+    private func nameFollows(_ offset: Int, in context: LintContext) -> Bool {
+        guard let next = context.tokens.first(where: { $0.offset >= offset }) else { return false }
+        let characters = Array(context.text)
+        guard offset <= next.offset, next.offset <= characters.count else { return false }
+        let between = characters[offset..<next.offset]
+        guard !between.contains(where: { Self.clauseBreaks.contains($0) || $0.isNewline }) else { return false }
+        return next.text.first?.isUppercase == true
+    }
+
+    /// Punctuation that ends a clause or sets a phrase apart, so the word before it says
+    /// nothing about the word after.
+    static let clauseBreaks: Set<Character> = [",", ";", ":", ".", "!", "?", "(", ")", "«", "»", "\"", "—", "–"]
+
+    /// Words after which a lone á could be the verb a or the preposition à, as in
+    /// "c'est lui qui a gagné" and "ça à Paris": the fix is offered as a warning.
+    static let ambiguousBeforeA: Set<String> = ["qui", "ça", "cela"]
 
     /// Whether `character` carries an accent, a cedilla or a diaeresis.
     static func isMarked(_ character: Character) -> Bool {
@@ -180,11 +216,16 @@ struct OrthographicFilter: LinguisticFilter {
     /// A lone á or â is à, except where only the verb avoir fits, as in "il á faim".
     /// Otherwise the spelling that keeps a mark wherever the learner put one, and none
     /// where they didn't, wins: "éléve" is élève rather than élevé.
-    static func likeliestSpelling(of word: String, among spellings: [String], after previous: String?) -> String? {
+    static func likeliestSpelling(of word: String, among spellings: [String], after previous: String?,
+                                  beforeName: Bool = false) -> String? {
         if spellings.count == 1 {
             return spellings[0]
         }
         if Set(spellings) == ["a", "à"] {
+            // After qui, ça or cela, a name or place next means à: "Fais ça á Paris".
+            if beforeName && ambiguousBeforeA.contains(previous ?? "") {
+                return "à"
+            }
             return ["il", "elle", "on", "ça", "cela", "qui", "y"].contains(previous ?? "") ? "a" : "à"
         }
         let letters = Array(word)

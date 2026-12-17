@@ -13,6 +13,7 @@ import WidgetKit
 struct CoquilleWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TableauWidget()
+        ProgressWidget()
         EcrireControl()
     }
 }
