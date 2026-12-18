@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import Foundation
 
@@ -26,6 +20,11 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
     case agreementGenderAndNumber
     case spelling
     case unknownWord
+    case accentMissing
+    case accentExtra
+    case accentWrong
+    case accentNeverUsed
+    case accentCheck
     case runTogether
     case lookAlike
     case enArticle
@@ -90,6 +89,9 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
         case .agreementGender, .agreementNumber, .agreementGenderAndNumber: ["noun", "gender", "number"]
         case .spelling: ["word", "suggestion", "where"]
         case .unknownWord: ["word"]
+        case .accentMissing, .accentExtra, .accentWrong: ["word", "suggestion"]
+        case .accentNeverUsed: ["word", "letter", "suggestion"]
+        case .accentCheck: ["word"]
         case .runTogether: ["word", "fix"]
         case .lookAlike, .wordChoice, .preposition: ["note", "fix"]
         case .placePreposition: ["place", "reason", "fix"]

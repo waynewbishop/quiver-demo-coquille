@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import Foundation
 
@@ -19,7 +13,7 @@ import Foundation
 /// subscription group and product made in App Store Connect.
 enum ProductIDs {
     /// The subscription group's ID. App Store Connect assigns this when the group is made.
-    static let groupID = "21540000"
+    static let groupID = "22716199"
     /// The annual Coquille Pro subscription.
     static let annual = "coquille.pro.annual"
 }

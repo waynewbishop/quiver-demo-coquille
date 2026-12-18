@@ -16,7 +16,7 @@
   },
   "subscriptionGroups" : [
     {
-      "id" : "21540000",
+      "id" : "22716199",
       "localizations" : [
 
       ],
@@ -49,7 +49,7 @@
           "productID" : "coquille.pro.annual",
           "recurringSubscriptionPeriod" : "P1Y",
           "referenceName" : "Coquille Pro Annual",
-          "subscriptionGroupID" : "21540000",
+          "subscriptionGroupID" : "22716199",
           "type" : "RecurringSubscription",
           "winbackOffers" : [
 

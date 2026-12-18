@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import SwiftUI
 import WidgetKit
@@ -108,7 +102,7 @@ struct PaintingView: View {
 }
 
 /// The painting filling the space it's given, cropped to fit.
-private struct FilledPainting: View {
+struct FilledPainting: View {
     let tableau: Tableau?
 
     var body: some View {
@@ -121,7 +115,7 @@ private struct FilledPainting: View {
 // MARK: - Shared pieces
 
 /// A spaced Plex Mono label such as "TABLEAU DU JOUR".
-private struct MonoLabel: View {
+struct MonoLabel: View {
     let text: String
     var size: Double = 9
 
@@ -148,7 +142,7 @@ private struct PaintingTitle: View {
 }
 
 /// The blue "Touchez pour écrire" that tells the learner a tap starts writing.
-private struct TapToWrite: View {
+struct TapToWrite: View {
     var size: Double = 12
 
     var body: some View {

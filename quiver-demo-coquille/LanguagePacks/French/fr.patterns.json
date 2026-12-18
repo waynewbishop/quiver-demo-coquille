@@ -1,7 +1,37 @@
 {
   "classes": {
-    "number": ["deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "douze", "quelques", "plusieurs", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12"],
-    "timeUnit": ["ans", "années", "mois", "semaines", "jours", "heures"],
+    "number": [
+      "deux",
+      "trois",
+      "quatre",
+      "cinq",
+      "six",
+      "sept",
+      "huit",
+      "neuf",
+      "dix",
+      "douze",
+      "quelques",
+      "plusieurs",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "12"
+    ],
+    "timeUnit": [
+      "ans",
+      "années",
+      "mois",
+      "semaines",
+      "jours",
+      "heures"
+    ],
     "avoirNoun": [
       "faim",
       "soif",
@@ -93,6 +123,33 @@
       "vendredi",
       "samedi",
       "dimanche"
+    ],
+    "mountain": [
+      "mont"
+    ],
+    "paidFor": [
+      "voyage",
+      "billet",
+      "billets",
+      "repas",
+      "café",
+      "déjeuner",
+      "dîner",
+      "hôtel",
+      "chambre",
+      "loyer",
+      "essence",
+      "parking",
+      "taxi",
+      "train",
+      "vol",
+      "cours",
+      "abonnement",
+      "facture",
+      "courses",
+      "location",
+      "nuit",
+      "séjour"
     ]
   },
   "entries": [
@@ -888,7 +945,7 @@
       "fix": "aux toilettes",
       "kind": "idiom",
       "match": "à la toilette",
-      "note": "If you mean the bathroom, French says aux toilettes. La toilette means washing and getting ready."
+      "note": "If you mean the bathroom, France says aux toilettes. In Québec, à la toilette is also correct, so keep it if that's the French you're learning. In France, la toilette means washing and getting ready."
     },
     {
       "choices": [
@@ -1272,6 +1329,239 @@
       "match": "@attendre:inf pour",
       "note": "Attendre takes what you wait for directly: attendre le bus. English says “wait for.”",
       "unlessBeforeInfinitive": true
+    },
+    {
+      "kind": "wordChoice",
+      "match": "hier ce soir",
+      "fix": "hier soir",
+      "note": "Hier soir already means last night; ce soir means this evening."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "@être besoin",
+      "fix": "@avoir besoin",
+      "unlessAfter": [
+        "il"
+      ],
+      "note": "French says avoir besoin, to have a need."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "besoin un",
+      "fix": "besoin d'un",
+      "note": "Avoir besoin takes de before what you need."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "besoin une",
+      "fix": "besoin d'une",
+      "note": "Avoir besoin takes de before what you need."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "@vouloir:cp @aller:ip",
+      "fix": "@vouloir aller",
+      "note": "After vouloir, the second verb stays in the infinitive."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "$number $timeUnit il y a",
+      "fix": "il y a $number $timeUnit",
+      "onlyAtClauseEnd": true,
+      "unlessAfter": [
+        "depuis",
+        "pendant",
+        "dans",
+        "en",
+        "pour",
+        "après",
+        "de",
+        "les",
+        "des",
+        "ces"
+      ],
+      "note": "For “ago”, il y a comes before the time."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour le $paidFor",
+      "fix": "@payer le $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour la $paidFor",
+      "fix": "@payer la $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour les $paidFor",
+      "fix": "@payer les $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour un $paidFor",
+      "fix": "@payer un $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour une $paidFor",
+      "fix": "@payer une $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "preposition",
+      "match": "@payer pour $possessive $paidFor",
+      "fix": "@payer $possessive $paidFor",
+      "note": "Payer takes what you pay for directly, with no pour."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "@voir au $mountain",
+      "fix": "@voir le $mountain",
+      "note": "Voir takes what you see directly, with no à."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "quoiqu'il en soit",
+      "fix": "quoi qu'il en soit",
+      "note": "Quoique means although; the fixed phrase is written in two words."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "me @demander ou",
+      "fix": "me @demander où",
+      "unlessBefore": [
+        "bien",
+        "pas",
+        "non"
+      ],
+      "note": "Ou means or; où, with an accent, means where."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "te @demander ou",
+      "fix": "te @demander où",
+      "unlessBefore": [
+        "bien",
+        "pas",
+        "non"
+      ],
+      "note": "Ou means or; où, with an accent, means where."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "se @demander ou",
+      "fix": "se @demander où",
+      "unlessBefore": [
+        "bien",
+        "pas",
+        "non"
+      ],
+      "note": "Ou means or; où, with an accent, means where."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "nous @demander ou",
+      "fix": "nous @demander où",
+      "unlessBefore": [
+        "bien",
+        "pas",
+        "non"
+      ],
+      "note": "Ou means or; où, with an accent, means where."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "vous @demander ou",
+      "fix": "vous @demander où",
+      "unlessBefore": [
+        "bien",
+        "pas",
+        "non"
+      ],
+      "note": "Ou means or; où, with an accent, means where."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "il n'avais",
+      "fix": "il n'avait",
+      "note": "With il, the imparfait ends in -ait."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "il n'étais",
+      "fix": "il n'était",
+      "note": "With il, the imparfait ends in -ait."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "elle n'avais",
+      "fix": "elle n'avait",
+      "note": "With elle, the imparfait ends in -ait."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "elle n'étais",
+      "fix": "elle n'était",
+      "note": "With elle, the imparfait ends in -ait."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "on n'avais",
+      "fix": "on n'avait",
+      "note": "With on, the imparfait ends in -ait."
+    },
+    {
+      "kind": "lookAlike",
+      "match": "on n'étais",
+      "fix": "on n'était",
+      "note": "With on, the imparfait ends in -ait."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "lui le",
+      "fix": "le lui",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "lui la",
+      "fix": "la lui",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "lui les",
+      "fix": "les lui",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "leur le",
+      "fix": "le leur",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "leur la",
+      "fix": "la leur",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "kind": "wordChoice",
+      "match": "leur les",
+      "fix": "les leur",
+      "onlyBeforeInfinitive": true,
+      "note": "Le, la and les come before lui and leur."
     }
   ],
   "sources": {

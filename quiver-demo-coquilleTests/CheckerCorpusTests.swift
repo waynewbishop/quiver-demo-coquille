@@ -1,20 +1,15 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import XCTest
 @testable import quiver_demo_coquille
 
-/// Runs the two-sentence cases in `CheckerCorpus.json` through the whole checker.
+/// Runs the cases in `CheckerCorpus.json` through the whole checker, one test per CEFR level
+/// (A1, A2, B1, B2), so a run shows at a glance which level slipped.
 ///
 /// A case either must pass with no errors or warnings, or must flag one specific
 /// mistake. A failing pass case is a false alarm and blocks a release; a failing flag
@@ -144,7 +139,7 @@ final class CheckerCorpusTests: XCTestCase {
         XCTAssertEqual(Set(cases.map(\.id)).count, cases.count, "Case ids must be unique")
 
         for item in cases {
-            XCTAssertTrue(["A1", "A2", "B1"].contains(item.level), "\(item.id): unknown level \(item.level)")
+            XCTAssertTrue(Self.levels.contains(item.level), "\(item.id): unknown level \(item.level)")
             XCTAssertFalse(item.topic.isEmpty, "\(item.id): needs a topic")
             switch item.expect {
             case "pass":
@@ -167,31 +162,44 @@ final class CheckerCorpusTests: XCTestCase {
         }
     }
 
-    // Correct French gets no errors or warnings. A failure here is a false alarm and blocks a release.
-    func testPassCasesStaySilent() throws {
-        let pack = try LanguagePack.french()
-        let linter = checker(for: pack)
-        for item in try corpus() where item.expect == "pass" {
-            let issues = blockingIssues(in: item.text, using: linter)
-            XCTAssertTrue(issues.isEmpty, "\(item.id) is a false alarm: \(describe(issues))")
-        }
-    }
+    /// The CEFR levels the corpus covers, in order.
+    private static let levels = ["A1", "A2", "B1", "B2"]
 
-    // Each mistake is flagged with the right severity and fix, and nothing else is flagged.
-    func testFlagCasesAreCaught() throws {
+    /// Runs every case at `level`: correct French gets no errors or warnings, a false alarm
+    /// that blocks a release, and each mistake is flagged with the right severity and fix.
+    /// A known gap must still fail, as the reminder to name its rule once it's caught.
+    private func assertLevel(_ level: String) throws {
         let pack = try LanguagePack.french()
         let linter = checker(for: pack)
-        for item in try corpus() where item.expect == "flag" {
-            if item.knownGap == true {
-                // Fails the test once the case passes, as the reminder to name its rule.
+        let cases = try corpus().filter { $0.level == level }
+        XCTAssertFalse(cases.isEmpty, "No \(level) cases in the corpus")
+        for item in cases {
+            switch item.expect {
+            case "pass":
+                let issues = blockingIssues(in: item.text, using: linter)
+                XCTAssertTrue(issues.isEmpty, "\(item.id) is a false alarm: \(describe(issues))")
+            case "flag" where item.knownGap == true:
                 XCTExpectFailure("\(item.id): no rule catches this yet") {
                     assertCaught(item, using: linter, pack: pack)
                 }
-            } else {
+            default:
                 assertCaught(item, using: linter, pack: pack)
             }
         }
     }
+
+    // A1: greetings, être and avoir, the present, articles.
+    func testA1Cases() throws { try assertLevel("A1") }
+
+    // A2: the passé composé, places, quantities, near future, everyday prepositions.
+    func testA2Cases() throws { try assertLevel("A2") }
+
+    // B1: the imparfait, si clauses, object pronouns, relative pronouns, the subjunctive.
+    func testB1Cases() throws { try assertLevel("B1") }
+
+    // B2: the Codex audit of Dec 17, 2026. Correct B2 French must stay silent; most B2
+    // mistakes are known gaps for now.
+    func testB2Cases() throws { try assertLevel("B2") }
 
     // Once a mistake is corrected, the checker has nothing left to say about the text.
     func testFixedTextIsClean() throws {

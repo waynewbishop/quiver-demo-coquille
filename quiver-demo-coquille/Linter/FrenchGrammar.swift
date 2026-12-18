@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import Foundation
 
@@ -38,7 +32,7 @@ nonisolated struct FrenchGrammar: Grammar {
     var nounOrVerbModel: ContextDecider? = nil
     /// Every listed phrase, from `fr.patterns.json`: look-alikes, word choices, idioms and meaning questions.
     var patterns = PhrasePatterns()
-    /// Every place name, from `fr.places.json`. Only its countries are judged so far.
+    /// Every place name, from `fr.places.json`. Countries, and the regions and cities whose listings agree, are judged.
     var places = PlaceCatalog()
     /// Decides whether et or est belongs from the words around it; `nil` leaves both unchecked.
     var etOrEstModel: EtOrEstModel? = nil
@@ -98,6 +92,8 @@ nonisolated struct FrenchGrammar: Grammar {
         }
         let countries = places.countries.sorted { $0.key < $1.key }
         let countryTrie = PhraseTrie(phrases: countries.map { PhrasePattern.words(of: $0.key) })
+        let regionsAndCities = regionAndCityPrepositions()
+        let regionTrie = PhraseTrie(phrases: regionsAndCities.map { PhrasePattern.words(of: $0.name) })
         return [
             GrammarRule(identifier: "grammar.gender", layer: .localMorphosyntax, targetLevel: .a1) {
                 articleGenderIssues(in: $0) + contractedGenderIssues(in: $0) + possessiveGenderIssues(in: $0)
@@ -122,7 +118,7 @@ nonisolated struct FrenchGrammar: Grammar {
             },
             // Before conjugation, so "il faut que je va" gets the subjunctive aille, not vais.
             GrammarRule(identifier: "grammar.subjunctive", layer: .relationalGrammar, targetLevel: .b1) {
-                subjunctiveIssues(in: $0.tokens)
+                subjunctiveIssues(in: $0.tokens) + subjunctiveAfterApresQueIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.objectPronoun", layer: .relationalGrammar, targetLevel: .b1) {
                 objectPronounIssues(in: $0.tokens)
@@ -137,10 +133,10 @@ nonisolated struct FrenchGrammar: Grammar {
                 siClauseIssues(in: $0.tokens) + siResultIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.futureAfterQuand", layer: .relationalGrammar, targetLevel: .b1) {
-                futureAfterQuandIssues(in: $0.tokens)
+                futureAfterQuandIssues(in: $0.tokens) + conditionalAfterQuandIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.participle", layer: .relationalGrammar, targetLevel: .a2) {
-                participleWithEtreIssues(in: $0.tokens)
+                participleWithEtreIssues(in: $0.tokens) + reflexiveParticipleIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.hyphen", layer: .orthography, targetLevel: .a1) {
                 hyphenatedWordIssues(in: $0.tokens)
@@ -158,7 +154,7 @@ nonisolated struct FrenchGrammar: Grammar {
                 precedingObjectAgreementIssues(in: $0)
             },
             GrammarRule(identifier: "grammar.narrativeTense", layer: .contextualSemantics, targetLevel: .b1) {
-                narrativeTenseIssues(in: $0)
+                narrativeTenseIssues(in: $0) + presentAfterPastAnchorIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.article", layer: .localMorphosyntax, targetLevel: .a2) {
                 generalArticleIssues(in: $0.tokens) + negativeArticleIssues(in: $0.tokens)
@@ -173,7 +169,7 @@ nonisolated struct FrenchGrammar: Grammar {
                 patternIssues(in: $0, list: lists[0])
             },
             GrammarRule(identifier: "grammar.wordChoice", layer: .contextualSemantics, targetLevel: .a2) {
-                patternIssues(in: $0, list: lists[1]) + ageIssues(in: $0.tokens)
+                patternIssues(in: $0, list: lists[1]) + ageIssues(in: $0.tokens) + ilYaWithPresentIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.negation", layer: .relationalGrammar, targetLevel: .a2) {
                 negationIssues(in: $0.tokens)
@@ -182,7 +178,7 @@ nonisolated struct FrenchGrammar: Grammar {
                 patternIssues(in: $0, list: lists[2])
             },
             GrammarRule(identifier: "grammar.meaning", layer: .contextualSemantics, targetLevel: .a2) {
-                patternIssues(in: $0, list: lists[3])
+                patternIssues(in: $0, list: lists[3]) + farewellAsTimeIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.etOrEst", layer: .orthography, targetLevel: .a1) {
                 etOrEstIssues(in: $0)
@@ -190,6 +186,7 @@ nonisolated struct FrenchGrammar: Grammar {
             GrammarRule(identifier: "grammar.preposition", layer: .relationalGrammar, targetLevel: .a1) {
                 countryIssues(in: $0.tokens, countries: countries, trie: countryTrie)
                     + missingPlacePrepositionIssues(in: $0.tokens, countries: countries, trie: countryTrie)
+                    + regionAndCityIssues(in: $0.tokens, places: regionsAndCities, trie: regionTrie)
                     + enArticleIssues(in: $0.tokens)
                     + patternIssues(in: $0, list: lists[4])
             },
@@ -681,6 +678,9 @@ nonisolated struct FrenchGrammar: Grammar {
                 // "je me ai levé" needs être, not an elision; the auxiliary rule fixes it.
                 if isReflexiveBeforeAvoir(at: index, in: tokens) { continue }
             case "le", "la":
+                // "lui le expliquer" is the pronoun order's mistake: the word-choice list moves
+                // le before lui, and the elision would then be wrong.
+                if index > 0, tokens[index - 1].isAdjacentToNext, ["lui", "leur"].contains(tokens[index - 1].normalized) { continue }
                 guard !Self.notElidingAfterArticle.contains(nextWord),
                       isVerb || isNominal || nextWord == "a" else { continue }
             default:
@@ -942,6 +942,11 @@ nonisolated struct FrenchGrammar: Grammar {
                     || !Self.subjectPronouns.contains(tokens[index - 1].normalized),
                   let tense = Self.avoirTenses[auxiliary.normalized],
                   let person = Self.subjectPersons[subject.normalized],
+                  // "la mairie nous a consultés": a, not avons, so nous is the object, not the
+                  // subject, and the participle agrees with it. Nous and vous are judged as
+                  // subjects only when avoir agrees with them; "ils a allé" is still checked.
+                  !(["nous", "vous"].contains(subject.normalized)
+                    && lexicon.conjugate("avoir", tense + person) != auxiliary.normalized),
                   let etre = lexicon.conjugate("être", tense + person),
                   // "la pomme qu'il a mangée": the participle agrees with the object before it.
                   index == 0 || !["que", "qu'"].contains(tokens[index - 1].normalized) else { continue }
@@ -2088,12 +2093,22 @@ nonisolated struct FrenchGrammar: Grammar {
             // "s'il" is si elided before il; elsewhere s' is se, as in "il s'est levé".
             let isSi = si.normalized == "si" || (si.normalized == "s'" && ["il", "ils"].contains(subject.normalized))
             guard isSi, si.isAdjacentToNext, subject.isAdjacentToNext,
-                  index == 0 || tokens[index - 1].endsClause,
-                  let person = Self.subjectPersons[subject.normalized] else { continue }
+                  index == 0 || tokens[index - 1].endsClause else { continue }
+            // A pronoun, or a short noun subject: "si la mairie nous aurait consultés".
+            let person: String
+            var verbIndex: Int
+            if let pronoun = Self.subjectPersons[subject.normalized] {
+                person = pronoun; verbIndex = index + 2
+            } else if si.normalized == "si", let noun = nounSubject(at: index + 1, in: tokens) {
+                person = noun.person; verbIndex = noun.end
+            } else {
+                continue
+            }
 
             // Look past ne and object pronouns: "si tu ne viendras pas", "si tu m'aideras".
-            var verbIndex = index + 2
-            while verbIndex < tokens.count - 1, verbIndex < index + 4,
+            let firstVerb = verbIndex
+            guard verbIndex < tokens.count else { continue }
+            while verbIndex < tokens.count - 1, verbIndex < firstVerb + 2,
                   Self.preverbalWords.contains(tokens[verbIndex].normalized), tokens[verbIndex].isAdjacentToNext {
                 verbIndex += 1
             }
@@ -2360,7 +2375,15 @@ nonisolated struct FrenchGrammar: Grammar {
         if ["aimerais", "aimerait"].contains(previous), !isAfterNe {
             return "aimer que"
         }
+        if isForm(previous, of: "regretter"), !lexicon.participles(previous).contains(where: { $0.verb == "regretter" }), !isAfterNe {
+            return "regretter que"
+        }
         guard let before = adjacentWords(2, before: index, in: tokens)?.first else { return nil }
+        // "j'aurais aimé que", "elle aurait préféré que": a wish about the past.
+        if ["aimé", "préféré", "voulu", "souhaité"].contains(previous),
+           ["aurais", "aurait", "aurions", "auriez", "auraient"].contains(before) {
+            return previous == "aimé" ? "aimer que" : previous == "préféré" ? "préférer que" : previous == "voulu" ? "vouloir que" : "souhaiter que"
+        }
         if previous == "peur", isForm(before, of: "avoir") {
             return "avoir peur que"
         }
@@ -2403,15 +2426,25 @@ nonisolated struct FrenchGrammar: Grammar {
         var issues: [Issue] = []
         for index in tokens.indices.dropLast(2) {
             let que = tokens[index]
-            let subjectIndex = index + 1
-            let subject = tokens[subjectIndex]
-            guard ["que", "qu'"].contains(que.normalized), que.isAdjacentToNext, subject.isAdjacentToNext,
-                  let person = Self.subjectPersons[subject.normalized],
+            guard ["que", "qu'"].contains(que.normalized),
+                  let subjectIndex = subjectAfterQue(at: index, in: tokens),
                   let trigger = subjunctiveTrigger(before: index, in: tokens) else { continue }
+            let subject = tokens[subjectIndex]
+            // A pronoun, or a short noun subject: "bien que la mise en œuvre est coûteuse".
+            let person: String
+            var verbIndex: Int
+            if subject.isAdjacentToNext, let pronoun = Self.subjectPersons[subject.normalized] {
+                person = pronoun; verbIndex = subjectIndex + 1
+            } else if que.normalized == "que", let noun = nounSubject(at: subjectIndex, in: tokens) {
+                person = noun.person; verbIndex = noun.end
+            } else {
+                continue
+            }
+            guard verbIndex < tokens.count else { continue }
 
             // Look past ne and object pronouns: "avant que je ne parte", "pour que tu me le dises".
-            var verbIndex = subjectIndex + 1
-            while verbIndex < tokens.count - 1, verbIndex < subjectIndex + 4,
+            let firstVerb = verbIndex
+            while verbIndex < tokens.count - 1, verbIndex < firstVerb + 3,
                   Self.preverbalWords.contains(tokens[verbIndex].normalized), tokens[verbIndex].isAdjacentToNext {
                 verbIndex += 1
             }
@@ -3269,7 +3302,11 @@ nonisolated struct FrenchGrammar: Grammar {
         for word in fix.split(separator: " ").map(String.init) {
             if word.hasPrefix("$") {
                 guard nextClass < classTokens.count else { return nil }
-                words.append(classTokens[nextClass].text)
+                let token = classTokens[nextClass]
+                // "Deux ans il y a" → "Il y a deux ans": a word that leaves the front of the
+                // phrase loses its capital, which matchingCase gives back to the new first word.
+                let movesOffFront = !words.isEmpty && token.offset == tokens[match.start].offset
+                words.append(movesOffFront ? token.text.lowercased() : token.text)
                 nextClass += 1
             } else if word.hasPrefix("@"), let verbPosition {
                 let token = tokens[match.start + verbPosition]
@@ -4008,5 +4045,334 @@ nonisolated struct FrenchGrammar: Grammar {
     func matchingCase(of original: String, _ replacement: String) -> String {
         guard let first = original.first, first.isUppercase else { return replacement }
         return replacement.prefix(1).uppercased() + replacement.dropFirst()
+    }
+}
+
+// MARK: - Gap rules (Dec 17, 2026 corpus)
+
+extension FrenchGrammar {
+
+    // MARK: Subjects
+
+    /// Determiners that can open a short noun subject, with the person they give the verb.
+    private static let subjectDeterminers: [String: String] = [
+        "le": "3s", "la": "3s", "l'": "3s", "un": "3s", "une": "3s", "ce": "3s", "cet": "3s", "cette": "3s",
+        "mon": "3s", "ma": "3s", "ton": "3s", "ta": "3s", "son": "3s", "sa": "3s", "notre": "3s", "votre": "3s", "leur": "3s",
+        "les": "3p", "des": "3p", "ces": "3p", "mes": "3p", "tes": "3p", "ses": "3p", "nos": "3p", "vos": "3p", "leurs": "3p"
+    ]
+
+    /// Reads a short noun subject at `index`, as "la mairie", "les résultats" or "la mise en
+    /// œuvre": a determiner, a noun, and at most one complement with de or en. Returns the
+    /// person the verb takes and the index of the word after the subject.
+    func nounSubject(at index: Int, in tokens: [Token]) -> (person: String, end: Int)? {
+        guard index + 2 < tokens.count, tokens[index].isAdjacentToNext,
+              let person = Self.subjectDeterminers[tokens[index].normalized],
+              tokens[index + 1].isAdjacentToNext, lexicon.noun(tokens[index + 1].normalized) != nil
+        else { return nil }
+        var end = index + 2
+        // One complement: "la mise en œuvre", "le prix du billet".
+        if end + 1 < tokens.count, ["de", "d'", "du", "des", "en"].contains(tokens[end].normalized), tokens[end].isAdjacentToNext {
+            var noun = end + 1
+            if Self.subjectDeterminers[tokens[noun].normalized] != nil, tokens[noun].isAdjacentToNext, noun + 1 < tokens.count { noun += 1 }
+            if lexicon.noun(tokens[noun].normalized) != nil, tokens[noun].isAdjacentToNext {
+                end = noun + 1
+            }
+        }
+        guard end < tokens.count, tokens[end - 1].isAdjacentToNext else { return nil }
+        return (person, end)
+    }
+
+    /// The index of the subject after the que at `index`: the next word, or the word after a
+    /// short aside between commas, as in "il faut que, malgré les retards, nous puissions".
+    func subjectAfterQue(at index: Int, in tokens: [Token]) -> Int? {
+        let que = tokens[index]
+        if que.isAdjacentToNext { return index + 1 < tokens.count ? index + 1 : nil }
+        guard que.normalized == "que", TaggedText.mark(in: que.gap) == "," else { return nil }
+        for position in (index + 1)..<min(index + 8, tokens.count - 1) where tokens[position].endsClause {
+            return TaggedText.mark(in: tokens[position].gap) == "," ? position + 1 : nil
+        }
+        return nil
+    }
+
+    /// Steps past ne and object pronouns from `index` to the verb, at most two words.
+    private func verbIndex(from index: Int, in tokens: [Token]) -> Int? {
+        var verb = index
+        while verb < tokens.count - 1, verb < index + 2,
+              Self.preverbalWords.contains(tokens[verb].normalized), tokens[verb].isAdjacentToNext {
+            verb += 1
+        }
+        guard verb < tokens.count, !Self.preverbalWords.contains(tokens[verb].normalized),
+              !tokens[verb].normalized.hasSuffix("'") else { return nil }
+        return verb
+    }
+
+    // MARK: Places
+
+    /// Every region and city whose listings agree on a preposition, with that preposition and
+    /// the reason the card gives. Countries are left to the country rule, and cities with an
+    /// article of their own (à La Rochelle) are left alone.
+    func regionAndCityPrepositions() -> [(name: String, preposition: String, reason: String)] {
+        var seen: Set<String> = []
+        var found: [(name: String, preposition: String, reason: String)] = []
+        for place in places.places where place.kind != .country {
+            guard places.countries[place.name] == nil, places.actionableNames.contains(place.name),
+                  let preposition = place.preposition, ["à", "en", "au", "aux"].contains(preposition),
+                  seen.insert(place.name).inserted else { continue }
+            let reason: String
+            switch (place.kind, preposition) {
+            case (.city, _): reason = "a city"
+            case (_, "au"): reason = "a masculine region or state"
+            case (_, "aux"): reason = "a plural region or state"
+            default: reason = place.article == "l'" ? "a region or state starting with a vowel" : "a feminine region or state"
+            }
+            found.append((place.name, preposition, reason))
+        }
+        return found.sorted { $0.name < $1.name }
+    }
+
+    /// Flags en, au or aux before a region or city that takes another: "en Chamonix" → "à
+    /// Chamonix", "au Oregon" → "en Oregon". À is never judged, since "je parle à Virginie"
+    /// is a person, not the state.
+    func regionAndCityIssues(
+        in tokens: [Token],
+        places list: [(name: String, preposition: String, reason: String)],
+        trie: PhraseTrie
+    ) -> [Issue] {
+        trie.matches(in: tokens).compactMap { match in
+            let place = list[match.entry]
+            let start = match.start
+            guard start > 0, tokens[start].text.first?.isUppercase == true, tokens[start - 1].isAdjacentToNext else { return nil }
+            let preposition = tokens[start - 1]
+            guard ["en", "au", "aux"].contains(preposition.normalized), place.preposition != preposition.normalized else { return nil }
+            let last = start + match.length - 1
+            var nameText = ""
+            for index in start..<last { nameText += tokens[index].text + tokens[index].gap }
+            nameText += tokens[last].text
+            let fix = place.preposition + " " + nameText
+            return issue(
+                .preposition, .error, from: start - 1, through: last, in: tokens,
+                replacement: matchingCase(of: preposition.text, fix),
+                explanation: explanations.render(.placePreposition, ["place": place.name, "reason": place.reason, "fix": fix]),
+                source: "Place list"
+            )
+        }
+    }
+
+    // MARK: Tense
+
+    /// Flags a present verb in a sentence that opens with hier or avant-hier and has no other
+    /// past verb: "Hier, je fais du vélo" → "j'ai fait". Il is left to the weather rule, and
+    /// verbs that take être, or either auxiliary, are left alone.
+    func presentAfterPastAnchorIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for range in sentenceRanges(of: tokens) {
+            var index = range.lowerBound
+            guard index < range.upperBound, ["hier", "avant-hier"].contains(tokens[index].normalized) else { continue }
+            let anchor = tokens[index].normalized
+            index += 1
+            if index < range.upperBound, ["soir", "matin", "après-midi"].contains(tokens[index].normalized) { index += 1 }
+            let subjectIndex = index
+            let verbIndex = index + 1
+            guard verbIndex < range.upperBound, tokens[subjectIndex].isAdjacentToNext,
+                  let person = Self.subjectPersons[tokens[subjectIndex].normalized],
+                  !["il", "j'"].contains(tokens[subjectIndex].normalized),
+                  !hasPastVerb(in: range, of: tokens),
+                  !tokens[range].contains(where: { Self.presentMarkers.contains($0.normalized) }),
+                  // "Hier, je marche dans la rue quand un homme m'aborde" is a narrative present,
+                  // which tells a story in the present on purpose: a second event marks it.
+                  !tokens[range].contains(where: { Self.narrativeLinks.contains($0.normalized) }),
+                  let reading = onlyReading(of: tokens[verbIndex]),
+                  reading.codes.contains("ip" + person),
+                  !reading.codes.contains(where: { $0.hasPrefix("ii") || $0.hasPrefix("if") || $0.hasPrefix("cp") }),
+                  !["être", "avoir"].contains(reading.verb),
+                  !Self.etreVerbs.contains(reading.verb), !Self.eitherAuxiliaryVerbs.contains(reading.verb),
+                  let auxiliary = lexicon.conjugate("avoir", "ip" + person),
+                  let participle = lexicon.participle(of: reading.verb, gender: .masculine, number: .singular)
+            else { continue }
+            let subject = tokens[subjectIndex]
+            let past = subject.normalized == "je" ? "j'" + auxiliary + " " + participle : subject.text + " " + auxiliary + " " + participle
+            issues.append(issue(
+                .tense, .error, from: subjectIndex, through: verbIndex, in: tokens,
+                replacement: matchingCase(of: subject.text, past),
+                explanation: explanations.render(.wordChoice, [
+                    "note": "\(anchor.prefix(1).uppercased() + anchor.dropFirst()) puts this in the past, so a finished action takes the passé composé.",
+                    "fix": past
+                ]),
+                source: "Past anchor rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Words that join a second event to the first, which marks a story told in the present.
+    private static let narrativeLinks: Set<String> = [
+        "quand", "lorsque", "lorsqu'", "soudain", "puis", "alors", "tandis", "coup"
+    ]
+
+    /// Flags "il y a" with a duration right after a present verb, where French says depuis:
+    /// "je télétravaille il y a trois ans" → "depuis trois ans".
+    func ilYaWithPresentIssues(in tokens: [Token]) -> [Issue] {
+        let numbers = Set(patterns.classes["number"] ?? [])
+        let units = Set(patterns.classes["timeUnit"] ?? [])
+        var issues: [Issue] = []
+        guard tokens.count >= 7 else { return issues }
+        for index in 1..<(tokens.count - 5) {
+            guard tokens[index + 1].normalized == "il", tokens[index + 2].normalized == "y", tokens[index + 3].normalized == "a",
+                  numbers.contains(tokens[index + 4].normalized), units.contains(tokens[index + 5].normalized),
+                  (index - 1...index + 4).allSatisfy({ tokens[$0].isAdjacentToNext }),
+                  Self.subjectPersons[tokens[index - 1].normalized] != nil,
+                  let reading = onlyReading(of: tokens[index]),
+                  reading.codes.contains(where: { $0.hasPrefix("ip") }),
+                  !["être", "avoir"].contains(reading.verb) else { continue }
+            issues.append(issue(
+                .wordChoice, .error, from: index + 1, through: index + 3, in: tokens,
+                replacement: matchingCase(of: tokens[index + 1].text, "depuis"),
+                explanation: explanations.render(.wordChoice, [
+                    "note": "Il y a says when something happened. For something that started then and is still going on, French uses depuis with the present.",
+                    "fix": "depuis"
+                ]),
+                source: "Il y a or depuis rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Asks about "À demain," opening a sentence about tomorrow: "À demain, je vais courir"
+    /// means "See you tomorrow, I'm going running". Demain alone means tomorrow.
+    func farewellAsTimeIssues(in tokens: [Token]) -> [Issue] {
+        sentenceRanges(of: tokens).compactMap { range in
+            let start = range.lowerBound
+            guard start + 3 < range.upperBound, tokens[start].normalized == "à", tokens[start].isAdjacentToNext,
+                  tokens[start + 1].normalized == "demain", TaggedText.mark(in: tokens[start + 1].gap) == ",",
+                  Self.subjectPersons[tokens[start + 2].normalized] != nil else { return nil }
+            let verb = tokens[start + 3].normalized
+            let isFuture = isForm(verb, of: "aller") || (onlyReading(of: tokens[start + 3])?.codes.allSatisfy { $0.hasPrefix("if") } ?? false)
+            guard isFuture else { return nil }
+            return issue(
+                .meaning, .warning, from: start, through: start + 1, in: tokens,
+                replacement: matchingCase(of: tokens[start].text, "demain"),
+                explanation: explanations.render(.meaning, [
+                    "note": "À demain is a goodbye, see you tomorrow. To say tomorrow, French says demain."
+                ]),
+                source: "Meaning rule"
+            )
+        }
+    }
+
+    /// Flags the conditional after quand or lorsque when the other clause is in the future:
+    /// "nous réexaminerons le projet quand les résultats seraient disponibles" → "seront".
+    func conditionalAfterQuandIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) {
+            guard tokens[index].isAdjacentToNext, let trigger = quandTrigger(at: index, in: tokens) else { continue }
+            let person: String
+            let verb: Int
+            if let clause = subjectAndVerb(at: index + 1, in: tokens) {
+                person = clause.person; verb = clause.verb
+            } else if let noun = nounSubject(at: index + 1, in: tokens), let found = verbIndex(from: noun.end, in: tokens) {
+                person = noun.person; verb = found
+            } else {
+                continue
+            }
+            let verbToken = tokens[verb]
+            guard let reading = onlyReading(of: verbToken), isOnly(reading, "cp", for: person),
+                  let other = otherClause(ofClauseAt: trigger.start, verb: verb, in: tokens), other.verb != verb,
+                  let otherReading = onlyReading(of: tokens[other.verb]), isOnly(otherReading, "if", for: other.person),
+                  let fix = lexicon.conjugate(reading.verb, "if" + person), fix != verbToken.normalized else { continue }
+            issues.append(issue(
+                .futureAfterQuand, .error, from: verb, through: verb, in: tokens,
+                replacement: matchingCase(of: verbToken.text, fix),
+                explanation: explanations.render(.futureAfterQuand, ["trigger": trigger.name, "fix": fix]),
+                source: "Future after quand rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    // MARK: Mood
+
+    /// Flags the subjunctive of avoir or être after après que, which takes the indicative:
+    /// "après que les experts aient publié" → "ont publié".
+    func subjunctiveAfterApresQueIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) where index > 0 {
+            guard ["que", "qu'"].contains(tokens[index].normalized), tokens[index].isAdjacentToNext,
+                  tokens[index - 1].normalized == "après", tokens[index - 1].isAdjacentToNext else { continue }
+            let person: String
+            let start: Int
+            if let pronoun = Self.subjectPersons[tokens[index + 1].normalized], tokens[index + 1].isAdjacentToNext {
+                person = pronoun; start = index + 2
+            } else if tokens[index].normalized == "que", let noun = nounSubject(at: index + 1, in: tokens) {
+                person = noun.person; start = noun.end
+            } else {
+                continue
+            }
+            guard let verb = verbIndex(from: start, in: tokens), verb + 1 < tokens.count,
+                  tokens[verb].isAdjacentToNext, !lexicon.participles(tokens[verb + 1].normalized).isEmpty,
+                  let reading = onlyReading(of: tokens[verb]), ["avoir", "être"].contains(reading.verb),
+                  reading.codes.allSatisfy({ $0.hasPrefix("sp") }), reading.codes.contains("sp" + person),
+                  let fix = lexicon.conjugate(reading.verb, "ip" + person) else { continue }
+            issues.append(issue(
+                .subjunctive, .error, from: verb, through: verb, in: tokens,
+                replacement: matchingCase(of: tokens[verb].text, fix),
+                explanation: explanations.render(.wordChoice, [
+                    "note": "Après que talks about something that has happened, so it takes the indicative, unlike avant que.",
+                    "fix": fix
+                ]),
+                source: "Après que rule"
+            ))
+        }
+        return issues
+    }
+
+    // MARK: Reflexive participles
+
+    /// Verbs whose reflexive pronoun is an indirect object (parler à quelqu'un), so their
+    /// participle never agrees: "elles se sont parlé".
+    private static let indirectReflexiveVerbs: Set<String> = [
+        "parler", "téléphoner", "écrire", "dire", "sourire", "plaire", "mentir", "succéder",
+        "ressembler", "nuire", "demander", "répondre", "promettre"
+    ]
+
+    /// Body parts that follow a reflexive verb as its direct object: "se laver les mains".
+    private static let bodyParts: Set<String> = [
+        "main", "mains", "cheveux", "dents", "visage", "figure", "pied", "pieds", "jambe", "jambes",
+        "bras", "yeux", "nez", "genou", "genoux", "cheville", "dos", "doigt", "doigts", "tête", "cou",
+        "poignet", "épaule", "ongles"
+    ]
+
+    /// Flags agreement on a reflexive participle that doesn't agree: "elles se sont parlées"
+    /// → "parlé", "elles se sont lavées les mains" → "lavé".
+    func reflexiveParticipleIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) {
+            guard ["se", "s'", "nous", "vous", "me", "m'", "te", "t'"].contains(tokens[index].normalized),
+                  tokens[index].isAdjacentToNext, Self.etreForms.contains(tokens[index + 1].normalized),
+                  tokens[index + 1].isAdjacentToNext else { continue }
+            // "les lettres qu'elles se sont écrites": a direct object before the verb, through
+            // que, makes the participle agree, so a relative clause is left alone.
+            if (max(0, index - 3)..<index).contains(where: { ["que", "qu'"].contains(tokens[$0].normalized) }) { continue }
+            let participle = tokens[index + 2]
+            let readings = lexicon.participles(participle.normalized)
+            guard readings.count == 1, let reading = readings.first,
+                  reading.gender == .feminine || reading.number == .plural else { continue }
+            let indirect = Self.indirectReflexiveVerbs.contains(reading.verb)
+            let bodyObject = index + 4 < tokens.count && participle.isAdjacentToNext
+                && ["le", "la", "les", "l'"].contains(tokens[index + 3].normalized) && tokens[index + 3].isAdjacentToNext
+                && Self.bodyParts.contains(tokens[index + 4].normalized)
+            guard indirect || bodyObject,
+                  let fix = lexicon.participle(of: reading.verb, gender: .masculine, number: .singular),
+                  fix != participle.normalized else { continue }
+            let note = indirect
+                ? "With \(reading.verb), the reflexive pronoun is an indirect object, so the participle doesn't agree."
+                : "The body part after the verb is its direct object, so the participle doesn't agree."
+            issues.append(issue(
+                .participle, .error, from: index + 2, through: index + 2, in: tokens,
+                replacement: matchingCase(of: participle.text, fix),
+                explanation: explanations.render(.wordChoice, ["note": note, "fix": fix]),
+                source: "Reflexive participle rule · Lexique"
+            ))
+        }
+        return issues
     }
 }

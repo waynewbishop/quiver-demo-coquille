@@ -49,6 +49,31 @@
     "template": "{word} isn't in the French dictionary. Did you mean {suggestion}?",
     "example": "gentile isn't in the French dictionary. Did you mean gentille?"
   },
+  "accentMissing": {
+    "hint": "{word} is missing an accent. Look again at its letters.",
+    "template": "{word} needs its accent: {suggestion}.",
+    "example": "ecole needs its accent: école."
+  },
+  "accentExtra": {
+    "hint": "{word} has an accent it doesn't need.",
+    "template": "{word} takes no accent here: {suggestion}.",
+    "example": "mérci takes no accent here: merci."
+  },
+  "accentWrong": {
+    "hint": "{word} has the wrong accent. Check which way it leans, and which letter it sits on.",
+    "template": "{word} has the wrong accent: it's {suggestion}.",
+    "example": "trés has the wrong accent: it's très."
+  },
+  "accentNeverUsed": {
+    "hint": "French never writes {letter}. Look again at the accent on {word}.",
+    "template": "French never writes {letter}. Here it's {suggestion}.",
+    "example": "French never writes á. Here it's à."
+  },
+  "accentCheck": {
+    "hint": "{word} isn't French as written. Look again at its accents.",
+    "template": "{word} isn't French as written. Look again at its accents.",
+    "example": "tete isn't French as written. Look again at its accents."
+  },
   "unknownWord": {
     "template": "{word} isn't in the French dictionary, and there's no close match to suggest.",
     "example": "Ahdourdui isn't in the French dictionary, and there's no close match to suggest."

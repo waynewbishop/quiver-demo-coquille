@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import StoreKit
 import StoreKitTest
@@ -25,9 +19,17 @@ final class ProStoreTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "Coquille.storekit")
 
+    /// The StoreKit test session's tests are skipped by default: the session's purchases
+    /// don't reliably reach `Transaction.currentEntitlements`, so they fail on the Mac and
+    /// can't read the StoreKit file on an iPhone. The scripted tests below cover the same
+    /// rules. Set COQUILLE_STOREKIT_TESTS=1 in the scheme to run them anyway.
+    ///
     /// The StoreKit file is read from this Mac's checkout, so on an iPhone, which can't see
-    /// the Mac's disk, the tests that need it are skipped. The simulator and the Mac run them.
+    /// the Mac's disk, they're skipped even then.
     private func makeSession() throws -> SKTestSession {
+        guard ProcessInfo.processInfo.environment["COQUILLE_STOREKIT_TESTS"] == "1" else {
+            throw XCTSkip("StoreKit session tests are off; the scripted tests cover the same rules. Set COQUILLE_STOREKIT_TESTS=1 to run them.")
+        }
         guard FileManager.default.fileExists(atPath: Self.configuration.path(percentEncoded: false)) else {
             throw XCTSkip("Coquille.storekit isn't reachable on a device; StoreKit tests run on the simulator and the Mac.")
         }

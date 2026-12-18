@@ -1,0 +1,9 @@
+{
+  "_comment": "Verbs Lexique 3.83 lacks, each conjugated exactly like a verb it has, with a prefix. Read by Tools/BuildLexicon.swift.",
+  "derived": {
+    "télétravailler": {
+      "model": "travailler",
+      "prefix": "télé"
+    }
+  }
+}

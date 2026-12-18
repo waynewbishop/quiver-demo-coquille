@@ -1,15 +1,9 @@
-// Copyright 2026 Wayne W Bishop. All rights reserved.
+// Copyright 2026 Arbutus Software Corporation. All rights reserved.
 //
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
-// file except in compliance with the License. You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under
-// the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-// ANY KIND, either express or implied. See the License for the specific language governing
-// permissions and limitations under the License.
+// Licensed under the PolyForm Noncommercial License 1.0.0. You may use, change and share
+// this file for any noncommercial purpose. Selling it, or an app built from it, needs
+// written permission. See LICENSE.md at the root of this repository, or
+// https://polyformproject.org/licenses/noncommercial/1.0.0
 
 import Foundation
 
@@ -75,6 +69,9 @@ nonisolated struct Lexicon: Sendable {
     /// "verb|code" → the form for it, such as "aller|ip1s" → "vais".
     private let formsByConjugation: [String: String]
     private let otherWords: Set<String>
+    /// Known spellings that carry an accent, a cedilla or a diaeresis, keyed by their
+    /// letters with those marks taken off, so "tete" finds tête, tète and tété.
+    private let markedSpellingsByLetters: [String: [String]]
 
     /// Builds a lexicon from its decoded file.
     init(file: File) {
@@ -130,6 +127,19 @@ nonisolated struct Lexicon: Sendable {
         adjectiveLemmasByForm = lemmasByForm
         verbs = Set(file.verbs)
         otherWords = Set(file.otherWords)
+
+        var markedSpellings: [String: Set<String>] = [:]
+        // The same words `contains(_:)` knows, so every spelling offered is one it accepts.
+        let forms: [[String]] = [Array(nouns.keys), Array(lemmasByForm.keys), file.verbs, file.otherWords]
+        for list in forms {
+            for form in list where form.unicodeScalars.contains(where: { !$0.isASCII }) {
+                let letters = Self.withoutMarks(form)
+                if letters != form {
+                    markedSpellings[letters, default: []].insert(form)
+                }
+            }
+        }
+        markedSpellingsByLetters = markedSpellings.mapValues { $0.sorted() }
     }
 
     /// Loads and decodes a lexicon file.
@@ -167,6 +177,29 @@ nonisolated struct Lexicon: Sendable {
     /// Whether the word appears anywhere in the lexicon.
     func contains(_ word: String) -> Bool {
         nouns[word] != nil || adjectiveLemmasByForm[word] != nil || verbs.contains(word) || otherWords.contains(word)
+    }
+
+    /// The known spellings of `word` that differ from it only in accents, cedillas or
+    /// diaereses, such as tête, tète and tété for "tete", or a and à for "á". Empty when
+    /// there are none. `word` is lowercased, as tokens are normalized.
+    func accentedSpellings(of word: String) -> [String] {
+        let letters = Self.withoutMarks(word)
+        var spellings = markedSpellingsByLetters[letters] ?? []
+        if contains(letters) {
+            spellings.append(letters)
+        }
+        return spellings.filter { $0 != word }
+    }
+
+    /// `word` with its accents, cedillas and diaereses taken off: "Élève" becomes "Eleve".
+    /// Ligatures such as œ stay, since they're letters, not marks.
+    static func withoutMarks(_ word: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in word.decomposedStringWithCanonicalMapping.unicodeScalars
+        where !(0x0300...0x036F).contains(scalar.value) {
+            scalars.append(scalar)
+        }
+        return String(scalars)
     }
 
     /// Returns the adjective lemmas a form belongs to, such as `["rouge"]` for "rouges".
