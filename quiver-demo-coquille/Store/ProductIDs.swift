@@ -13,7 +13,7 @@ import Foundation
 /// subscription group and product made in App Store Connect.
 enum ProductIDs {
     /// The subscription group's ID. App Store Connect assigns this when the group is made.
-    static let groupID = "21540000"
+    static let groupID = "22716199"
     /// The annual Coquille Pro subscription.
     static let annual = "coquille.pro.annual"
 }
