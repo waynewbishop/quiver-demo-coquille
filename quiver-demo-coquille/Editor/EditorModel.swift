@@ -925,7 +925,7 @@ final class EditorModel {
                 englishSource = current
             } catch TranslationUnavailable.notInstalled {
                 guard !Task.isCancelled else { return }
-                english = .unavailable("To see English, download French in Coquille's Settings.")
+                english = .unavailable("To see English, download the English translation in Coquille's Settings.")
             } catch TranslationUnavailable.unsupported {
                 guard !Task.isCancelled else { return }
                 english = .unavailable("On-device translation from French isn't available on this device.")

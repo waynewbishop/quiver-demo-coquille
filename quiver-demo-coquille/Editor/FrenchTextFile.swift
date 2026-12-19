@@ -148,9 +148,9 @@ struct FileCommands: Commands {
             Divider()
             button("Export a Copy…", .export, enabled: state?.canExport == true)
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+            button("Share as Postcard…", .sharePostcard, enabled: state?.canSharePostcard == true)
             ShareLink(ShareTitles.text, item: model?.plainText ?? "")
                 .disabled(state?.canExport != true)
-            button("Share as Postcard…", .sharePostcard, enabled: state?.canSharePostcard == true)
         }
     }
 

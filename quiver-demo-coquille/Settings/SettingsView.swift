@@ -38,6 +38,10 @@ struct SettingsView: View {
     @State private var translationStatus: TranslationPackStatus?
     /// Set when the learner asks to download the pack, which starts the system's prompt.
     @State private var downloadRequest: TranslationSession.Configuration?
+    /// True from the tap until the system's prompt finishes, so the tap always shows.
+    @State private var isDownloading = false
+    /// Set when a download request ends with the pack still missing, to show where else to get it.
+    @State private var downloadDidStall = false
     /// Set when the learner asks to back up or restore the journal. Both are presented from
     /// the Form, since a presentation modifier on a Section is copied onto every row.
     @State private var showsBackUp = false
@@ -111,14 +115,34 @@ struct SettingsView: View {
             }
 
             Section {
-                LabeledContent("French–English Translation", value: translationStatus?.label ?? "Checking…")
-                if translationStatus?.canDownload == true {
-                    Button("Download French…", action: requestDownload)
+                LabeledContent("French–English Translation") {
+                    if isDownloading {
+                        // Apple's download reports only when it's done, so a spinner, not a bar.
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text("Downloading…")
+                        }
+                    } else {
+                        Text(translationStatus?.label ?? "Checking…")
+                    }
+                }
+                if translationStatus?.canDownload == true || isDownloading {
+                    Button(isDownloading ? "Downloading…" : "Download English Translation…", action: requestDownload)
+                        .disabled(isDownloading)
+                }
+                if downloadDidStall, translationStatus?.canDownload == true {
+                    Text("If no download prompt appeared, add French in \(Self.translationLanguagesPath), then come back.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    #if os(macOS)
+                    Button("Open Language & Region…", action: openTranslationLanguages)
+                    #endif
                 }
             } header: {
                 Text("Languages")
             } footer: {
-                Text("Translation uses Apple's French–English language pack, which is separate from Coquille's bundled French checker.")
+                Text("The English pane uses Apple's French–English language pack. It downloads once and works offline after that. Coquille's French checker is built in and needs no download.")
             }
 
             Section("About & Privacy") {
@@ -139,7 +163,11 @@ struct SettingsView: View {
             Task { translationStatus = await TranslationPack.status() }
         }
         .onReceive(NotificationCenter.default.publisher(for: TranslationPack.didChange)) { _ in
-            Task { translationStatus = await TranslationPack.status() }
+            Task {
+                translationStatus = await TranslationPack.status()
+                if isDownloading { downloadDidStall = translationStatus?.canDownload == true }
+                isDownloading = false
+            }
         }
         .translationTask(downloadRequest, action: Self.prepareDownload)
         .sheet(isPresented: $showsBackUp) {
@@ -167,12 +195,32 @@ struct SettingsView: View {
 
     /// Starts the system's download prompt, again if the learner asks a second time.
     private func requestDownload() {
+        isDownloading = true
+        downloadDidStall = false
         if downloadRequest == nil {
             downloadRequest = TranslationSession.Configuration(source: TranslationPack.french, target: TranslationPack.english)
         } else {
             downloadRequest?.invalidate()
         }
     }
+
+    /// Where the system lists its translation languages, as each platform's settings name it.
+    private static var translationLanguagesPath: String {
+        #if os(macOS)
+        "System Settings › General › Language & Region › Translation Languages"
+        #else
+        "Settings › Apps › Translate › Downloaded Languages"
+        #endif
+    }
+
+    #if os(macOS)
+    /// Opens Language & Region, where Translation Languages lists the packs to download.
+    private func openTranslationLanguages() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+    #endif
 
     /// Goes back to Automatic when the chosen voice has been deleted, so the picker is never blank.
     private func forgetMissingVoice() {

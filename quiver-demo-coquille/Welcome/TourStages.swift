@@ -1564,7 +1564,7 @@ private struct ReadyStage: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if status?.canDownload == true || isDownloading {
-                Button(isDownloading ? "Downloading…" : "Download French…", action: requestDownload)
+                Button(isDownloading ? "Downloading…" : "Download English Translation…", action: requestDownload)
                     .buttonStyle(.borderedProminent)
                     .disabled(isDownloading)
             }
