@@ -112,10 +112,10 @@ struct MoreMenuItems: View {
                 .disabled(!model.hasText && model.fileURL == nil)
             Button(model.saveNeedsTitle ? "Save…" : "Save", systemImage: "square.and.arrow.down") { request(.save) }
                 .disabled(!model.canSave)
-            ShareLink(ShareTitles.text, item: model.plainText)
-                .disabled(!model.hasText)
             Button("Share as Postcard…", systemImage: "envelope") { request(.sharePostcard) }
                 .disabled(model.postcardContent == nil)
+            ShareLink(ShareTitles.text, item: model.plainText)
+                .disabled(!model.hasText)
             Toggle("Phrasebook", systemImage: "book", isOn: hidingKeyboard($showsPhrasebook))
             if offersSelectAll {
                 // The keyboard stays up, so the system's Copy and Cut follow at once.

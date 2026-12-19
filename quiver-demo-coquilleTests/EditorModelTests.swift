@@ -685,16 +685,16 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(model.plainText, "Il pleut.")
     }
 
-    // Deleting the open entry keeps its text as a new entry that asks to be saved.
-    func testDeletingTheOpenEntryKeepsItsText() throws {
+    // Deleting the open entry clears the editor, so opening another entry asks nothing.
+    func testDeletingTheOpenEntryClearsTheEditor() throws {
         let files = try makeJournal()
         let model = try makeModel(files)
         let url = try files.journal.createEntry(text: "Il pleut.", title: "Pluie")
         try model.openEntry(url)
         try model.deleteEntry(url)
         XCTAssertEqual(model.document, .unsaved)
-        XCTAssertEqual(model.plainText, "Il pleut.")
-        XCTAssertTrue(model.needsSaveDecision)
+        XCTAssertEqual(model.plainText, "")
+        XCTAssertFalse(model.needsSaveDecision)
         XCTAssertTrue(files.journal.entries.isEmpty)
     }
 

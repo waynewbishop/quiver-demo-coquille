@@ -1522,6 +1522,40 @@
       "note": "With on, the imparfait ends in -ait."
     },
     {
+      "fix": "parce que",
+      "kind": "lookAlike",
+      "match": "parsec",
+      "note": "A parsec is a unit of distance in astronomy; parce que, “because,” sounds the same.",
+      "unlessAfter": [
+        "un",
+        "le",
+        "ce",
+        "du",
+        "chaque",
+        "deux",
+        "trois",
+        "quatre",
+        "cinq",
+        "dix",
+        "cent",
+        "mille",
+        "quelques",
+        "plusieurs"
+      ]
+    },
+    {
+      "fix": "je n'ai pas",
+      "kind": "lookAlike",
+      "match": "jetai pas",
+      "note": "Je jetai is the literary past of jeter, “to throw”; je n'ai pas sounds the same."
+    },
+    {
+      "fix": "je n'ai jamais",
+      "kind": "lookAlike",
+      "match": "jetai jamais",
+      "note": "Je jetai is the literary past of jeter, “to throw”; je n'ai jamais sounds the same."
+    },
+    {
       "kind": "wordChoice",
       "match": "lui le",
       "fix": "le lui",

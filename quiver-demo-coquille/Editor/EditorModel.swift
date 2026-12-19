@@ -753,17 +753,12 @@ final class EditorModel {
         try journal?.duplicate(url)
     }
 
-    /// Deletes a saved entry. Deleting the open one keeps its text in the editor as
-    /// unsaved writing, so nothing on screen is lost until the learner moves on.
+    /// Deletes a saved entry. The learner has already confirmed the delete, so deleting
+    /// the open one clears the editor too, and moving on asks nothing about "Untitled".
     func deleteEntry(_ url: URL) throws {
         try journal?.delete(url)
         guard url == fileURL else { return }
-        document = .unsaved
-        savedText = ""
-        entryDate = .now
-        workspace?.setOpenDocument(document)
-        bufferedText = nil
-        persist(plainText)
+        startNew()
     }
 
     /// Keeps any typing the last lint hasn't kept yet, as when the app goes to the background.
@@ -930,7 +925,7 @@ final class EditorModel {
                 englishSource = current
             } catch TranslationUnavailable.notInstalled {
                 guard !Task.isCancelled else { return }
-                english = .unavailable("To see English, download French in Coquille's Settings.")
+                english = .unavailable("To see English, download the English translation in Coquille's Settings.")
             } catch TranslationUnavailable.unsupported {
                 guard !Task.isCancelled else { return }
                 english = .unavailable("On-device translation from French isn't available on this device.")

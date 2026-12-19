@@ -806,15 +806,15 @@ struct EditorScreen: View {
 
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    ShareLink(ShareTitles.text, item: model.plainText)
-                        .disabled(!model.hasText)
                     Button("Share as Postcard…") { handle(.sharePostcard) }
                         .disabled(model.postcardContent == nil)
+                    ShareLink(ShareTitles.text, item: model.plainText)
+                        .disabled(!model.hasText)
                 } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .labelStyle(.iconOnly)
                 }
-                .help("Share the page's text, or the entry as a postcard")
+                .help("Share the entry as a postcard, or the page's text")
                 .disabled(!model.hasText)
             }
         }
