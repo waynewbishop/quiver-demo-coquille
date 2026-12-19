@@ -1726,6 +1726,97 @@
       "genre": "Paysage",
       "painter": "Monet",
       "description": "Someone resting in a striped deck chair in a flower garden, a straw hat and a book"
+    },
+    {
+      "id": "la-douche",
+      "title": "La douche",
+      "word": "la douche",
+      "wordEnglish": "the shower",
+      "theme": "maison",
+      "genre": "Nature morte",
+      "painter": "Cézanne",
+      "description": "A tiled shower in morning light, steam over the tub and a striped towel on a hook"
+    },
+    {
+      "id": "le-reveil",
+      "title": "Le réveil",
+      "word": "le réveil",
+      "wordEnglish": "the alarm clock",
+      "theme": "maison",
+      "genre": "Nature morte",
+      "painter": "Cézanne",
+      "description": "A brass alarm clock at six on a bedside table beside a cup of tea"
+    },
+    {
+      "id": "le-parapluie",
+      "title": "Le parapluie",
+      "word": "le parapluie",
+      "wordEnglish": "the umbrella",
+      "theme": "saisons",
+      "genre": "Paysage",
+      "painter": "Monet",
+      "description": "People under umbrellas on a wet city street, reflections on the paving"
+    },
+    {
+      "id": "le-dossard",
+      "title": "Le dossard",
+      "word": "le bénévolat",
+      "wordEnglish": "volunteering",
+      "theme": "sport",
+      "genre": "Paysage",
+      "painter": "Monet",
+      "description": "Runners wearing race numbers on a park path, a volunteer with a camera at the side"
+    },
+    {
+      "id": "les-gradins",
+      "title": "Les gradins",
+      "word": "les gradins",
+      "wordEnglish": "the stands",
+      "gender": "m",
+      "theme": "sport",
+      "genre": "Paysage",
+      "painter": "Monet",
+      "description": "Parents on wooden bleachers watching a school basketball game"
+    },
+    {
+      "id": "le-pilates",
+      "title": "Le Pilates",
+      "word": "le tapis",
+      "wordEnglish": "the mat",
+      "theme": "sante",
+      "genre": "Nature morte",
+      "painter": "Cézanne",
+      "description": "Two people stretching on mats in a sunlit studio"
+    },
+    {
+      "id": "la-jetee",
+      "title": "La jetée",
+      "word": "la jetée",
+      "wordEnglish": "the pier",
+      "theme": "dehors",
+      "genre": "Paysage",
+      "painter": "Monet",
+      "description": "A wooden pier on a lake, ducks on the water and hills far off"
+    },
+    {
+      "id": "le-mouchoir",
+      "title": "Le mouchoir",
+      "word": "le rhume",
+      "wordEnglish": "a cold",
+      "theme": "sante",
+      "genre": "Nature morte",
+      "painter": "Cézanne",
+      "description": "A box of tissues, a cup of herbal tea and a wool blanket on a sofa"
+    },
+    {
+      "id": "la-station-service",
+      "title": "La station-service",
+      "word": "la route",
+      "wordEnglish": "the road",
+      "theme": "transports",
+      "genre": "Paysage",
+      "painter": "Monet",
+      "description": "A small roadside station at dusk, a car at the pump and a long empty road"
     }
   ]
 }

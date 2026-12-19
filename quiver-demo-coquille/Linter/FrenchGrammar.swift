@@ -115,6 +115,7 @@ nonisolated struct FrenchGrammar: Grammar {
                 auxiliaryIssues(in: $0) + reflexiveAuxiliaryIssues(in: $0.tokens) + participleAfterAvoirIssues(in: $0.tokens)
                     + etreForAvoirIssues(in: $0.tokens) + missingHelperIssues(in: $0.tokens)
                     + missingAvoirIssues(in: $0.tokens) + articleBeforeParticipleIssues(in: $0.tokens)
+                    + missingReflexiveHelperIssues(in: $0.tokens) + missingHelperAfterNounIssues(in: $0.tokens)
             },
             // Before conjugation, so "il faut que je va" gets the subjunctive aille, not vais.
             GrammarRule(identifier: "grammar.subjunctive", layer: .relationalGrammar, targetLevel: .b1) {
@@ -126,8 +127,17 @@ nonisolated struct FrenchGrammar: Grammar {
             GrammarRule(identifier: "grammar.relativePronoun", layer: .relationalGrammar, targetLevel: .b1) {
                 relativeQuiIssues(in: $0) + relativeDontIssues(in: $0)
             },
-            GrammarRule(identifier: "grammar.conjugation", layer: .relationalGrammar, targetLevel: .a1) {
-                conjugationIssues(in: $0.tokens) + nearFutureIssues(in: $0.tokens)
+            GrammarRule(identifier: "grammar.conjugation", layer: .relationalGrammar, targetLevel: .a1) { sentence in
+                // Je, tu, il… after que are judged now ("parce que j'était"), so a verb the
+                // subjunctive rule already fixed ("il faut que je va") isn't flagged twice.
+                let subjunctive = subjunctiveIssues(in: sentence.tokens) + subjunctiveAfterApresQueIssues(in: sentence.tokens)
+                let found = conjugationIssues(in: sentence.tokens) + nearFutureIssues(in: sentence.tokens)
+                    + nounSubjectAgreementIssues(in: sentence.tokens)
+                return found.filter { issue in
+                    !subjunctive.contains { other in
+                        other.offset < issue.offset + issue.length && issue.offset < other.offset + other.length
+                    }
+                }
             },
             GrammarRule(identifier: "grammar.siClause", layer: .relationalGrammar, targetLevel: .b1) {
                 siClauseIssues(in: $0.tokens) + siResultIssues(in: $0.tokens)
@@ -170,6 +180,7 @@ nonisolated struct FrenchGrammar: Grammar {
             },
             GrammarRule(identifier: "grammar.wordChoice", layer: .contextualSemantics, targetLevel: .a2) {
                 patternIssues(in: $0, list: lists[1]) + ageIssues(in: $0.tokens) + ilYaWithPresentIssues(in: $0.tokens)
+                    + infinitiveAfterContinuerIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.negation", layer: .relationalGrammar, targetLevel: .a2) {
                 negationIssues(in: $0.tokens)
@@ -291,7 +302,9 @@ nonisolated struct FrenchGrammar: Grammar {
             default: return nil
             }
         }
-        guard let entry = lexicon.noun(noun.normalized), entry.number != .plural else { return nil }
+        // "un fois" → "une fois": fois is listed as plural, but it's singular after un or une.
+        guard let entry = lexicon.noun(noun.normalized),
+              entry.number != .plural || Self.singularDespitePluralReading.contains(noun.normalized) else { return nil }
         return entry.gender
     }
 
@@ -1971,8 +1984,11 @@ nonisolated struct FrenchGrammar: Grammar {
         for index in tokens.indices.dropLast() {
             let subject = tokens[index]
             let verbToken = tokens[index + 1]
+            // Je, tu, il, ils and on are always subjects, so "parce que j'était" is judged too;
+            // after que, et or a preposition, nous, vous, elle and elles may be objects.
+            let alwaysSubject = ["je", "j'", "tu", "il", "ils", "on"].contains(subject.normalized)
             guard let person = Self.subjectPersons[subject.normalized], subject.isAdjacentToNext,
-                  index == 0 || !tokens[index - 1].isAdjacentToNext
+                  alwaysSubject || index == 0 || !tokens[index - 1].isAdjacentToNext
                     || !Self.notBeforeSubject.contains(tokens[index - 1].normalized) else { continue }
             // Lexique lists n' and y as verb forms; a pronoun, ne or an elision is never the verb here.
             guard !Self.preverbalWords.contains(verbToken.normalized), !verbToken.normalized.hasSuffix("'") else { continue }
@@ -4371,6 +4387,145 @@ extension FrenchGrammar {
                 replacement: matchingCase(of: participle.text, fix),
                 explanation: explanations.render(.wordChoice, ["note": note, "fix": fix]),
                 source: "Reflexive participle rule · Lexique"
+            ))
+        }
+        return issues
+    }
+}
+
+// MARK: - Gap rules from Wayne's entries (Dec 17, 2026 evening)
+
+extension FrenchGrammar {
+
+    /// Flags a reflexive verb in the past with no helper: "je me réveillé" → "je me suis
+    /// réveillé". A reflexive verb always takes être, so the fix is certain.
+    func missingReflexiveHelperIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 3 else { return issues }
+        for index in 0..<(tokens.count - 2) {
+            let subject = tokens[index], pronoun = tokens[index + 1], participle = tokens[index + 2]
+            let subjectWord = subject.normalized == "j'" ? "je" : subject.normalized
+            guard ["je", "tu", "il", "elle", "on", "ils", "elles"].contains(subjectWord),
+                  subject.isAdjacentToNext, pronoun.isAdjacentToNext,
+                  opensClause(tokens, subjectAt: index),
+                  Self.reflexivePronouns[subjectWord]?.contains(pronoun.normalized) == true,
+                  let forms = Self.reflexiveForms[pronoun.normalized],
+                  lexicon.conjugations(participle.normalized).isEmpty,
+                  lexicon.noun(participle.normalized) == nil,
+                  participleVerb(participle.normalized) != nil,
+                  let person = Self.subjectPersons[subjectWord],
+                  let etre = lexicon.conjugate("être", "ip" + person) else { continue }
+            let fix = matchingCase(of: pronoun.text, forms.whole) + " " + etre + " " + participle.text
+            issues.append(issue(
+                .auxiliary, .error, from: index + 1, through: index + 2, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "The past needs a helper verb, and a reflexive verb always takes être.", "fix": fix
+                ]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Words after which a short noun subject starts its clause: "mais les choses va bien".
+    private static let clauseLinks: Set<String> = ["mais", "et", "puis", "alors", "donc", "car", "ou", "que", "qu'"]
+
+    /// Whether a clause can start at `index`: the start of the text, after punctuation, or
+    /// after a linking word such as mais or que.
+    private func clauseCanStart(at index: Int, in tokens: [Token]) -> Bool {
+        index == 0 || tokens[index - 1].endsClause
+            || (tokens[index - 1].isAdjacentToNext && Self.clauseLinks.contains(tokens[index - 1].normalized))
+    }
+
+    /// Flags eu or été straight after a noun subject: "mon fils eu un bon match" → "a eu".
+    /// Other participles can follow a noun as adjectives ("le livre ouvert"), so only these two count.
+    func missingHelperAfterNounIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices where clauseCanStart(at: index, in: tokens) {
+            guard let noun = nounSubject(at: index, in: tokens),
+                  ["eu", "été"].contains(tokens[noun.end].normalized),
+                  let avoir = lexicon.conjugate("avoir", "ip" + noun.person) else { continue }
+            let participle = tokens[noun.end]
+            let fix = avoir + " " + participle.text
+            issues.append(issue(
+                .auxiliary, .error, from: noun.end, through: noun.end, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "The past needs a helper verb before the participle.", "fix": fix
+                ]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags a verb that doesn't agree with a short noun subject: "la journée étais" →
+    /// "était", "les choses va" → "vont", "les travaux avançait" → "avançaient".
+    ///
+    /// Two cases only, both certain: a first- or second-person form after any noun subject,
+    /// and a third-person singular form after a plural one. A singular subject with a plural
+    /// verb is left alone, since "la plupart des gens pensent" is correct.
+    func nounSubjectAgreementIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices where clauseCanStart(at: index, in: tokens) {
+            guard let noun = nounSubject(at: index, in: tokens),
+                  let verb = verbIndex(from: noun.end, in: tokens) else { continue }
+            let verbToken = tokens[verb]
+            let readings = lexicon.conjugations(verbToken.normalized)
+            guard readings.count == 1, let reading = readings.first else { continue }
+            let persons = Set(reading.codes.map { String($0.suffix(2)) })
+            let firstOrSecond = persons.isSubset(of: ["1s", "2s", "1p", "2p"])
+            let singularForPlural = noun.person == "3p" && persons == ["3s"]
+            guard firstOrSecond || singularForPlural,
+                  let tense = Self.tensePriority.first(where: { tense in reading.codes.contains { $0.hasPrefix(tense) } }),
+                  let fix = lexicon.conjugate(reading.verb, tense + noun.person),
+                  fix != verbToken.normalized else { continue }
+            issues.append(issue(
+                .conjugation, .error, from: verb, through: verb, in: tokens,
+                replacement: matchingCase(of: verbToken.text, fix),
+                explanation: explanations.render(.wordChoice, [
+                    "note": noun.person == "3p"
+                        ? "The subject is plural, so the verb takes the ils form."
+                        : "The subject is a noun, so the verb takes the il or elle form.",
+                    "fix": fix
+                ]),
+                source: "Conjugation rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Verbs that take à before an infinitive.
+    private static let verbsTakingA: Set<String> = ["continuer", "commencer", "apprendre", "réussir", "hésiter"]
+
+    /// Flags a verb straight after continuer or commencer, which need à and an infinitive:
+    /// "je veux continuer écrirait" → "continuer à écrire".
+    func infinitiveAfterContinuerIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        guard tokens.count >= 2 else { return issues }
+        for index in 0..<(tokens.count - 1) where tokens[index].isAdjacentToNext {
+            guard Self.verbsTakingA.contains(where: { isForm(tokens[index].normalized, of: $0) }) else { continue }
+            let next = tokens[index + 1]
+            let word = next.normalized
+            guard lexicon.noun(word) == nil, lexicon.adjectiveLemmas(of: word).isEmpty,
+                  !Self.preverbalWords.contains(word) else { continue }
+            let infinitive: String
+            if lexicon.isInfinitive(word) {
+                infinitive = word
+            } else if let reading = onlyReading(of: next), lexicon.participles(word).isEmpty {
+                infinitive = reading.verb
+            } else {
+                continue
+            }
+            let fix = "à " + infinitive
+            issues.append(issue(
+                .wordChoice, .error, from: index + 1, through: index + 1, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "Continuer and commencer take à before an infinitive.", "fix": fix
+                ]),
+                source: "Word-choice rule"
             ))
         }
         return issues

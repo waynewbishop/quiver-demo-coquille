@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "la-station-service.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

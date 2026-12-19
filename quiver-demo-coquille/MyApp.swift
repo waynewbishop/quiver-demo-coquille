@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 #if os(macOS)
 import AppKit
 #endif
@@ -18,6 +19,8 @@ import AppKit
     init() {
         AppFonts.register()
         PostcardRenderer.removeOldExports()
+        // Set before launch finishes, so a tap on a reminder that opened the app is heard.
+        UNUserNotificationCenter.current().delegate = GentleReminderDelegate.shared
         #if os(macOS)
         // Coquille has one editor, since every editor window would share one kept draft.
         // Tabs would open a second editor, so they're turned off.
@@ -31,6 +34,8 @@ import AppKit
                 .environment(proStore)
                 // Keeps the progress widgets' snapshot up to date.
                 .modifier(ProgressPublishing(stats: stats, journal: journal, proStore: proStore))
+                // Keeps the one gentle reminder two days past the latest entry.
+                .modifier(GentleReminderScheduling(journal: journal))
         }
         .commands {
             FileCommands()

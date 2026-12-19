@@ -93,6 +93,8 @@ struct SettingsView: View {
                 Toggle("Show suggestions", isOn: $showsSuggestions)
             }
 
+            GentleReminderSection()
+
             JournalDataSection(journal: journal, showsBackUp: $showsBackUp, showsRestorePicker: $showsRestorePicker)
 
             Section {
