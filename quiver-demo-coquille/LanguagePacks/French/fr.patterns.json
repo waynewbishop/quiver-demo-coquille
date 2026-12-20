@@ -1419,6 +1419,59 @@
       "note": "Payer takes what you pay for directly, with no pour."
     },
     {
+      "fix": "au petit-déjeuner",
+      "kind": "preposition",
+      "match": "en petit-déjeuner",
+      "note": "Meals take au: au petit-déjeuner, au déjeuner, au dîner."
+    },
+    {
+      "fix": "au petit-déjeuner",
+      "kind": "preposition",
+      "match": "en petit déjeuner",
+      "note": "Meals take au: au petit-déjeuner, au déjeuner, au dîner."
+    },
+    {
+      "fix": "@prévoir de",
+      "kind": "preposition",
+      "match": "@prévoir",
+      "note": "Before an infinitive, prévoir takes de: je prévois de travailler.",
+      "onlyBeforeInfinitive": true
+    },
+    {
+      "fix": "@essayer de",
+      "kind": "preposition",
+      "match": "@essayer",
+      "note": "Before an infinitive, essayer takes de: j'essaie de courir.",
+      "onlyBeforeInfinitive": true
+    },
+    {
+      "fix": "@oublier de",
+      "kind": "preposition",
+      "match": "@oublier",
+      "note": "Before an infinitive, oublier takes de: j'oublie de manger.",
+      "onlyBeforeInfinitive": true
+    },
+    {
+      "fix": "@arrêter de",
+      "kind": "preposition",
+      "match": "@arrêter",
+      "note": "Before an infinitive, arrêter takes de: j'arrête de fumer.",
+      "onlyBeforeInfinitive": true
+    },
+    {
+      "fix": "@aller",
+      "kind": "preposition",
+      "match": "@aller:ip pour",
+      "note": "Aller goes straight to the infinitive: nous allons voir le match.",
+      "onlyBeforeInfinitive": true
+    },
+    {
+      "fix": "à la station-service",
+      "kind": "preposition",
+      "match": "à station-service",
+      "note": "La station-service keeps its article after à: je vais à la station-service."
+    },
+    {
       "kind": "wordChoice",
       "match": "@voir au $mountain",
       "fix": "@voir le $mountain",
@@ -1556,6 +1609,238 @@
       "note": "Je jetai is the literary past of jeter, “to throw”; je n'ai jamais sounds the same."
     },
     {
+      "fix": "bien",
+      "kind": "lookAlike",
+      "match": "biens",
+      "note": "Les biens are belongings; the adverb well is bien, with no s.",
+      "unlessAfter": [
+        "aux",
+        "ces",
+        "d'",
+        "de",
+        "des",
+        "les",
+        "leurs",
+        "mes",
+        "nombreux",
+        "nos",
+        "propres",
+        "ses",
+        "tes",
+        "vos"
+      ]
+    },
+    {
+      "fix": "mon",
+      "kind": "lookAlike",
+      "match": "mons",
+      "note": "Mon never takes an s; for more than one, it's mes.",
+      "unlessAfter": [
+        "à",
+        "de"
+      ]
+    },
+    {
+      "fix": "comme ci, comme ça",
+      "kind": "lookAlike",
+      "match": "comme si comme ça",
+      "onlyAtClauseEnd": true,
+      "note": "Comme ci, comme ça (so-so) is written with ci; si sounds the same but means if."
+    },
+    {
+      "choices": [
+        {
+          "meaning": "we had fun",
+          "text": "nous nous sommes amusés"
+        },
+        {
+          "meaning": "we were amused, by something",
+          "text": "nous sommes amusés"
+        }
+      ],
+      "kind": "meaning",
+      "match": "nous sommes amusés",
+      "unlessAfter": ["nous"],
+      "note": "To have fun is s'amuser: nous nous sommes amusés, with a second nous. Nous sommes amusés means we are amused.",
+      "onlyAtClauseEnd": true
+    },
+    {
+      "choices": [
+        {
+          "meaning": "I had fun",
+          "text": "je me suis amusé"
+        },
+        {
+          "meaning": "I was amused, by something",
+          "text": "je suis amusé"
+        }
+      ],
+      "kind": "meaning",
+      "match": "je suis amusé",
+      "unlessAfter": ["me", "m'"],
+      "note": "To have fun is s'amuser: je me suis amusé, with me. Je suis amusé means I am amused.",
+      "onlyAtClauseEnd": true
+    },
+    {
+      "choices": [
+        {
+          "meaning": "I had fun",
+          "text": "je me suis amusée"
+        },
+        {
+          "meaning": "I was amused, by something",
+          "text": "je suis amusée"
+        }
+      ],
+      "kind": "meaning",
+      "match": "je suis amusée",
+      "unlessAfter": ["me", "m'"],
+      "note": "To have fun is s'amuser: je me suis amusée, with me. Je suis amusée means I am amused.",
+      "onlyAtClauseEnd": true
+    },
+    {
+      "fix": "nous nous sommes amusés",
+      "kind": "lookAlike",
+      "match": "nous avons amusé",
+      "note": "To have fun is s'amuser, a reflexive verb: it takes être and a second nous.",
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
+    },
+    {
+      "fix": "je me suis amusé",
+      "kind": "lookAlike",
+      "match": "j'ai amusé",
+      "note": "To have fun is s'amuser, a reflexive verb: it takes être and me.",
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
+    },
+    {
+      "fix": "on s'est amusés",
+      "kind": "lookAlike",
+      "match": "on a amusé",
+      "note": "To have fun is s'amuser, a reflexive verb: it takes être and se.",
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
+    },
+    {
+      "fix": "ils se sont amusés",
+      "kind": "lookAlike",
+      "match": "ils ont amusé",
+      "note": "To have fun is s'amuser, a reflexive verb: it takes être and se.",
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
+    },
+    {
+      "fix": "après-midi",
+      "kind": "lookAlike",
+      "match": "après midi",
+      "note": "L'après-midi, the afternoon, is written with a hyphen.",
+      "onlyAfter": [
+        "l'",
+        "cet",
+        "cette",
+        "un",
+        "une",
+        "les",
+        "le",
+        "la",
+        "chaque",
+        "tout",
+        "toute",
+        "bon",
+        "bonne",
+        "de",
+        "d'",
+        "cet"
+      ]
+    },
+    {
+      "fix": "c'était",
+      "kind": "lookAlike",
+      "match": "l'était",
+      "note": "It was is c'était; l'était means was it, as in je l'étais.",
+      "onlyAfter": [
+        "",
+        "et",
+        "mais",
+        "donc",
+        "car",
+        "puis"
+      ]
+    },
+    {
       "kind": "wordChoice",
       "match": "lui le",
       "fix": "le lui",
@@ -1596,6 +1881,105 @@
       "fix": "les leur",
       "onlyBeforeInfinitive": true,
       "note": "Le, la and les come before lui and leur."
+    },
+    {
+      "fix": "me sens mieux",
+      "kind": "wordChoice",
+      "match": "me sens meilleur",
+      "note": "Se sentir takes the adverb: je me sens mieux. Meilleur is the adjective, better at something."
+    },
+    {
+      "fix": "me sentais mieux",
+      "kind": "wordChoice",
+      "match": "me sentais meilleur",
+      "note": "Se sentir takes the adverb: je me sens mieux. Meilleur is the adjective, better at something."
+    },
+    {
+      "fix": "me suis senti mieux",
+      "kind": "wordChoice",
+      "match": "me suis senti meilleur",
+      "note": "Se sentir takes the adverb: je me sens mieux. Meilleur is the adjective, better at something."
+    },
+    {
+      "fix": "te sens mieux",
+      "kind": "wordChoice",
+      "match": "te sens meilleur",
+      "note": "Se sentir takes the adverb: je me sens mieux. Meilleur is the adjective, better at something."
+    },
+    {
+      "fix": "nous sentons mieux",
+      "kind": "wordChoice",
+      "match": "nous sentons meilleurs",
+      "note": "Se sentir takes the adverb: je me sens mieux. Meilleur is the adjective, better at something."
+    },
+    {
+      "fix": "de la course à pied",
+      "kind": "wordChoice",
+      "match": "du courir",
+      "note": "Courir is the verb; the noun, a run or running, is la course."
+    },
+    {
+      "fix": "ma course",
+      "kind": "wordChoice",
+      "match": "mon courir",
+      "note": "Courir is the verb; the noun, a run or running, is la course."
+    },
+    {
+      "fix": "ma course",
+      "kind": "wordChoice",
+      "match": "ma courir",
+      "note": "Courir is the verb; the noun, a run or running, is la course."
+    },
+    {
+      "fix": "chaussures de course",
+      "kind": "wordChoice",
+      "match": "chaussures de courir",
+      "note": "Running shoes are des chaussures de course: de joins a noun, not a verb."
+    },
+    {
+      "fix": "prix de l'essence",
+      "kind": "wordChoice",
+      "match": "prix d'essence",
+      "note": "Gas in general is l'essence, so the price is le prix de l'essence."
+    },
+    {
+      "fix": "longue journée",
+      "kind": "wordChoice",
+      "match": "journée longue",
+      "note": "Long goes before the noun here: une longue journée.",
+      "unlessBefore": [
+        "et",
+        "mais",
+        "ou"
+      ]
+    },
+    {
+      "fix": "longues journées",
+      "kind": "wordChoice",
+      "match": "journées longues",
+      "note": "Long goes before the noun here: une longue journée.",
+      "unlessBefore": [
+        "et",
+        "mais",
+        "ou"
+      ]
+    },
+    {
+      "fix": "longue semaine",
+      "kind": "wordChoice",
+      "match": "semaine longue",
+      "note": "Long goes before the noun here: une longue journée.",
+      "unlessBefore": [
+        "et",
+        "mais",
+        "ou"
+      ]
+    },
+    {
+      "fix": "une longue journée",
+      "kind": "wordChoice",
+      "match": "un jour long",
+      "note": "A long day you lived through is une longue journée; long goes before the noun."
     }
   ],
   "sources": {

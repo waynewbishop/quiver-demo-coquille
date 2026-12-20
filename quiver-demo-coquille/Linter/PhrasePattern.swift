@@ -68,6 +68,9 @@ nonisolated struct PhrasePattern: Decodable, Equatable, Sendable {
     var onlyAfter: [String]? = nil
     /// Words that make the phrase correct French when they follow it, as in "cava un trou".
     var unlessBefore: [String]? = nil
+    /// Words after which the phrase stays wrong when more of the clause follows; any other
+    /// word next means an object, as in "j'ai amusé Marie". `nil` means no such limit.
+    var onlyBefore: [String]? = nil
     /// Whether the phrase is wrong only at the end of a clause, as in "et tu ?".
     var onlyAtClauseEnd: Bool? = nil
     /// Whether to stay silent before a past participle, as in "je n'ai pas encore fini".

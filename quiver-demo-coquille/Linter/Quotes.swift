@@ -63,6 +63,22 @@ enum Quotes {
         return String(characters)
     }
 
+    /// `translation` with what each closed quote holds put back as the learner wrote it,
+    /// so a quoted name such as «Coquille» isn't translated. The translator keeps the quote
+    /// marks (it may change « » to " "), so the quotes are matched in order. When the
+    /// counts differ, the translation is returned unchanged rather than guessing.
+    static func restoringQuoted(from source: String, in translation: String) -> String {
+        let original = Array(source)
+        let wanted = spans(in: source).filter { $0.isClosed }.map { String(original[$0.content]) }
+        let found = spans(in: translation).filter { $0.isClosed }
+        guard !wanted.isEmpty, wanted.count == found.count else { return translation }
+        var characters = Array(translation)
+        for (span, text) in zip(found, wanted).reversed() {
+            characters.replaceSubrange(span.content, with: Array(text))
+        }
+        return String(characters)
+    }
+
     /// Each quote in `text`: where it opens, the offsets of what it holds, and whether its
     /// closing mark was found on the same line.
     private static func spans(in text: String) -> [(open: Int, content: Range<Int>, isClosed: Bool)] {

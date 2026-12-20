@@ -43,7 +43,7 @@ nonisolated struct ProgressSnapshot: Codable, Equatable, Sendable {
 
     /// The kind of mistake that came up most in a week.
     struct WeakSpot: Equatable, Sendable {
-        /// The issue kind's name for learners, as in "Accents (à, é, ç)".
+        /// The issue kind's short French name, as in "Accents" or "Orthographe".
         let label: String
         let count: Int
     }
@@ -59,11 +59,16 @@ nonisolated struct ProgressSnapshot: Codable, Equatable, Sendable {
     }
 
     /// The `count` days ending on `date`, oldest first, each with its words.
-    func lastDays(_ count: Int, endingOn date: Date, calendar: Calendar = .current) -> [(date: Date, words: Int)] {
+    /// The last `count` days, oldest first, with their words and whether the learner wrote
+    /// that day. A day counts as written when it has saved words or a checked sentence,
+    /// the same days the streak counts, so the bars and the streak never disagree.
+    func lastDays(_ count: Int, endingOn date: Date, calendar: Calendar = .current) -> [(date: Date, words: Int, wrote: Bool)] {
         let today = calendar.startOfDay(for: date)
         return (0..<count).reversed().compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            return (day, wordsByDay[Self.dayKey(for: day, calendar: calendar)] ?? 0)
+            let key = Self.dayKey(for: day, calendar: calendar)
+            let words = wordsByDay[key] ?? 0
+            return (day, words, words > 0 || checkedDays.contains(key))
         }
     }
 
@@ -96,7 +101,7 @@ nonisolated struct ProgressSnapshot: Codable, Equatable, Sendable {
     /// The kind of mistake fixed most in the seven days ending on `date`'s day, or `nil` with none.
     func weakSpot(asOf date: Date, calendar: Calendar = .current) -> WeakSpot? {
         var counts: [String: Int] = [:]
-        for (day, _) in lastDays(7, endingOn: date, calendar: calendar) {
+        for (day, _, _) in lastDays(7, endingOn: date, calendar: calendar) {
             for (label, count) in fixesByDay[Self.dayKey(for: day, calendar: calendar)] ?? [:] {
                 counts[label, default: 0] += count
             }

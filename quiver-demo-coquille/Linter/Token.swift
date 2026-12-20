@@ -44,6 +44,17 @@ nonisolated struct Token: Equatable, Sendable {
         return false
     }
 
+    /// Whether a sentence ends after this word: a full stop, question or exclamation mark,
+    /// semicolon, colon, ellipsis or line break, but not a comma.
+    var endsSentence: Bool {
+        for character in gap {
+            if character.isNewline { return true }
+            if character.isWhitespace { continue }
+            return ".!?;:…".contains(character)
+        }
+        return false
+    }
+
     /// Whether the word begins with a vowel, which is where French elides articles.
     var startsWithVowel: Bool {
         guard let first = normalized.first else { return false }

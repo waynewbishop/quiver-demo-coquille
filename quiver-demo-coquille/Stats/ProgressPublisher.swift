@@ -117,7 +117,7 @@ enum ProgressPublisher {
         for correction in stats.corrections {
             let day = LearnerStats.dayKey(for: correction.date, calendar: calendar)
             guard day >= start, let kind = IssueKind(rawValue: correction.kind) else { continue }
-            result[day, default: [:]][kind.displayName, default: 0] += 1
+            result[day, default: [:]][kind.widgetName, default: 0] += 1
         }
         return result
     }
