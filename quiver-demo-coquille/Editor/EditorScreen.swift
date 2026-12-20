@@ -1148,7 +1148,7 @@ struct EditorScreen: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .overlay(alignment: .topLeading) {
-                if !model.hasText {
+                if model.isEmptyPage {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(model.loadFailure ?? "Écrivez en français…")
                             .font(.plexMono(fontSize.frenchSize, relativeTo: .title3))
@@ -1165,7 +1165,7 @@ struct EditorScreen: View {
             #if !os(macOS)
             // The Mac keeps the tour in the Help menu instead.
             .overlay(alignment: .bottom) {
-                if !model.hasText && model.loadFailure == nil && !editorIsFocused {
+                if model.isEmptyPage && model.loadFailure == nil && !editorIsFocused {
                     Button("Replay the tour") { showWelcomeTour() }
                         .font(.plexSans(13, relativeTo: .footnote))
                         .frame(minHeight: 44)

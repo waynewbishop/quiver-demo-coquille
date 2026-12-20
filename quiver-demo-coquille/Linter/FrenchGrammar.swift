@@ -1031,24 +1031,34 @@ nonisolated struct FrenchGrammar: Grammar {
         if participle.endsClause || index + 1 == tokens.count { return true }
         guard participle.isAdjacentToNext else { return false }
         let next = tokens[index + 1].normalized
-        // "J'ai monté avec soin les meubles": an object can still come after an avec phrase.
-        if next == "avec", objectFollows(avecAt: index + 1, in: tokens) { return false }
-        if Self.movementFollowers.contains(next) { return true }
+        // "J'ai monté avec soin les meubles" and "j'ai rentré hier la voiture": an object can
+        // still come after an adverb or a place phrase, and then avoir is right.
+        if Self.movementFollowers.contains(next) { return !objectFollows(after: index + 1, in: tokens) }
         return lexicon.isInfinitive(next) && lexicon.noun(next) == nil
     }
 
-    /// Whether a determiner comes later in the clause, after the avec phrase at `index`
-    /// (avec, maybe a determiner, a noun): the verb then has its object after all.
-    private func objectFollows(avecAt index: Int, in tokens: [Token]) -> Bool {
-        var position = index + 1
-        guard position < tokens.count, tokens[index].isAdjacentToNext else { return false }
-        if Self.determiners[tokens[position].normalized] != nil { position += 1 }
-        // The noun of the avec phrase.
-        guard position < tokens.count, !tokens[position].endsClause else { return false }
-        position += 1
+    /// Words that start a place or manner phrase, so a determiner right after them belongs
+    /// to that phrase ("à la maison"), not to an object.
+    private static let phraseStarters: Set<String> = [
+        "à", "au", "aux", "chez", "en", "dans", "vers", "avec", "sur", "sous", "de", "d'",
+        "pour", "par", "près", "après", "avant", "depuis", "pendant", "contre", "entre",
+        "derrière", "devant", "jusqu'à"
+    ]
+
+    /// Whether the clause, from the word at `start` (an adverb or a place word after the
+    /// participle), goes on to a direct object: a determiner that doesn't follow a
+    /// preposition and doesn't name a time. "hier la voiture" and "avec soin les meubles"
+    /// have one; "à la maison" and "tard le soir" don't.
+    private func objectFollows(after start: Int, in tokens: [Token]) -> Bool {
+        var position = start
         while position < tokens.count {
-            if Self.determiners[tokens[position].normalized] != nil { return true }
-            if tokens[position].endsClause { return false }
+            let word = tokens[position].normalized
+            if position > start, Self.determiners[word] != nil, !["au", "aux"].contains(word),
+               !Self.phraseStarters.contains(tokens[position - 1].normalized),
+               !(position + 1 < tokens.count && Self.timeWords.contains(tokens[position + 1].normalized)) {
+                return true
+            }
+            if tokens[position].endsClause || !tokens[position].isAdjacentToNext { return false }
             position += 1
         }
         return false
@@ -4173,6 +4183,9 @@ nonisolated struct FrenchGrammar: Grammar {
         if let onlyAfter = entry.onlyAfter, !onlyAfter.contains(before ?? "") { return false }
         // "Pierre cava un trou": caver takes an object, so the phrase is correct here.
         if let after, entry.unlessBefore?.contains(after) == true { return false }
+        // "j'ai amusé au match" is wrong, but "j'ai amusé Marie" has an object: the phrase
+        // stands only at the end of a clause or before one of the listed words.
+        if let onlyBefore = entry.onlyBefore, let after, !onlyBefore.contains(after) { return false }
         // "et tu ?" is wrong; "et tu vas bien" is correct French.
         if entry.onlyAtClauseEnd == true, end < tokens.count, !tokens[end - 1].endsClause { return false }
         // "je n'ai pas encore fini": only "not yet" makes sense, so the question would be noise.

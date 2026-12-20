@@ -333,6 +333,14 @@ final class FrenchGrammarTests: XCTestCase {
     static let correctFrench = [
         // Correct French the Dec 19 rules flagged, from the pre-submission audit.
         "J'ai monté avec soin les meubles.",
+        // Correct French the Dec 19 review found still flagged: amuser with an object
+        // that is a name or a number, and an object after an adverb.
+        "J'ai amusé Marie avec une blague.",
+        "Nous avons amusé deux enfants.",
+        "Ils ont amusé tout le monde.",
+        "On a amusé Paul toute la soirée.",
+        "J'ai rentré hier la voiture.",
+        "J'ai descendu ce matin les cartons.",
         "Il nous a rejoints parce que le train, finalement, roulait.",
         "Paul l'était aussi.",
         "C'était une journée longue et agréable.",
@@ -753,6 +761,24 @@ final class FrenchGrammarTests: XCTestCase {
         XCTAssertEqual(try fixes("Ils son contents."), ["Ils son → Ils sont"])
         XCTAssertEqual(try fixes("Elles son parties."), ["Elles son → Elles sont"])
         XCTAssertEqual(try fixes("Ils voient son chien."), [])
+    }
+
+    // Avoir with amusé is fixed wherever the clause goes on, unless an object follows (Dec 19).
+    func testAmuseWithAvoirMidClause() throws {
+        XCTAssertEqual(try fixes("Nous avons amusé au match."), ["Nous avons amusé → Nous nous sommes amusés"])
+        XCTAssertEqual(try fixes("Nous avons amusé les enfants."), [])
+        XCTAssertEqual(try fixes("J'ai amusé ma sœur avec une blague."), [])
+        XCTAssertTrue(try fixes("J'ai amusé avec mes amis.").contains("J'ai amusé → Je me suis amusé"))
+    }
+
+    // Rentrer and the like take être for a movement, but avoir when an object follows, even
+    // after an adverb or a place phrase (review, Dec 19).
+    func testMovementVerbObjectAfterAdverb() throws {
+        XCTAssertTrue(try fixes("J'ai rentré à la maison.").contains("J'ai rentré → Je suis rentré"))
+        XCTAssertTrue(try fixes("J'ai rentré tard le soir.").contains("J'ai rentré → Je suis rentré"))
+        XCTAssertTrue(try fixes("J'ai rentré avec mes amis.").contains("J'ai rentré → Je suis rentré"))
+        XCTAssertEqual(try fixes("J'ai rentré hier la voiture."), [])
+        XCTAssertEqual(try fixes("J'ai sorti dans le jardin la poubelle."), [])
     }
 
     // An aspirated h counts as a consonant: ma hache, not mon hache (audit, Dec 19).

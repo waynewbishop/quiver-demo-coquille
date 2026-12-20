@@ -262,6 +262,13 @@ final class EditorModel {
         plainText.contains(where: \.isLetter)
     }
 
+    /// Whether the page is truly empty: nothing typed but spaces and line breaks. The
+    /// placeholder and the starter buttons show only then, so a note marker on its own,
+    /// such as /* */ or //, hides them as soon as it's typed.
+    var isEmptyPage: Bool {
+        plainText.allSatisfy(\.isWhitespace)
+    }
+
     /// Whether there is any French outside the notes to play or translate.
     var hasFrench: Bool {
         frenchText.contains(where: \.isLetter)

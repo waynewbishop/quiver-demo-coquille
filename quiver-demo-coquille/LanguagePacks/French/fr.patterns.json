@@ -1703,28 +1703,104 @@
       "kind": "lookAlike",
       "match": "nous avons amusé",
       "note": "To have fun is s'amuser, a reflexive verb: it takes être and a second nous.",
-      "onlyAtClauseEnd": true
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
     },
     {
       "fix": "je me suis amusé",
       "kind": "lookAlike",
       "match": "j'ai amusé",
       "note": "To have fun is s'amuser, a reflexive verb: it takes être and me.",
-      "onlyAtClauseEnd": true
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
     },
     {
       "fix": "on s'est amusés",
       "kind": "lookAlike",
       "match": "on a amusé",
       "note": "To have fun is s'amuser, a reflexive verb: it takes être and se.",
-      "onlyAtClauseEnd": true
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
     },
     {
       "fix": "ils se sont amusés",
       "kind": "lookAlike",
       "match": "ils ont amusé",
       "note": "To have fun is s'amuser, a reflexive verb: it takes être and se.",
-      "onlyAtClauseEnd": true
+      "onlyBefore": [
+        "à",
+        "au",
+        "aux",
+        "avec",
+        "chez",
+        "dans",
+        "en",
+        "pendant",
+        "sur",
+        "comme",
+        "ensemble",
+        "hier",
+        "aujourd'hui",
+        "et",
+        "mais",
+        "quand",
+        "car",
+        "parce"
+      ]
     },
     {
       "fix": "après-midi",
