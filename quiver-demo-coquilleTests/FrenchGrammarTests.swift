@@ -331,6 +331,13 @@ final class FrenchGrammarTests: XCTestCase {
 
     /// Correct French that must raise nothing. Add every false positive found here.
     static let correctFrench = [
+        // Correct French the Dec 19 rules flagged, from the pre-submission audit.
+        "J'ai monté avec soin les meubles.",
+        "Il nous a rejoints parce que le train, finalement, roulait.",
+        "Paul l'était aussi.",
+        "C'était une journée longue et agréable.",
+        "Comme si, comme ça, il allait nous impressionner.",
+        "Beaucoup des candidats ont réussi.",
         // Caver, "to dig," in the passé simple.
         "Pierre cava un trou.",
         "Il cava un trou.",
@@ -687,7 +694,10 @@ final class FrenchGrammarTests: XCTestCase {
 
     // When the model only leans toward the other word, the learner is asked.
     func testEtOrEstAsksWhenUnsure() throws {
-        let issue = try XCTUnwrap(grammar().check("La maison et belle.").first)
+        // "La maison et belle" is no longer unsure: a noun subject, then et before an
+        // adjective and no other verb, is fixed outright (Dec 19).
+        XCTAssertEqual(try fixes("La maison et belle."), ["et → est"])
+        let issue = try XCTUnwrap(grammar().check("Le village et loin.").first)
         XCTAssertEqual(issue.kind, .meaning)
         XCTAssertEqual(issue.severity, .suggestion)
         XCTAssertEqual(issue.choices.map(\.text), ["et", "est"])
@@ -743,6 +753,22 @@ final class FrenchGrammarTests: XCTestCase {
         XCTAssertEqual(try fixes("Ils son contents."), ["Ils son → Ils sont"])
         XCTAssertEqual(try fixes("Elles son parties."), ["Elles son → Elles sont"])
         XCTAssertEqual(try fixes("Ils voient son chien."), [])
+    }
+
+    // An aspirated h counts as a consonant: ma hache, not mon hache (audit, Dec 19).
+    func testPossessiveBeforeAspiratedH() throws {
+        XCTAssertEqual(try fixes("Mes hache est cassée."), ["Mes → Ma"])
+        XCTAssertEqual(try fixes("Mes horloge est cassée."), ["Mes → Mon"])
+    }
+
+    // "Nous sommes amusés" at the end of a clause is correct French for "we are amused",
+    // but a learner usually means "we had fun": Coquille asks, offering the reflexive (Dec 19).
+    func testAmuseWithoutReflexiveAsks() throws {
+        let issue = try XCTUnwrap(grammar().check("Mais nous sommes amusés.").first)
+        XCTAssertEqual(issue.kind, .meaning)
+        XCTAssertEqual(issue.choices.map(\.text), ["nous nous sommes amusés", "nous sommes amusés"])
+        XCTAssertTrue(try grammar().check("Nous nous sommes amusés.").isEmpty)
+        XCTAssertTrue(try grammar().check("Nous sommes amusés par le film.").isEmpty)
     }
 
     // Before a noun or an adjective and a noun, son is the possessive; after le, it's the noun.

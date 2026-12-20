@@ -43,7 +43,8 @@ struct OrthographicFilter: LinguisticFilter {
             // An elided article, as in l', is checked with the word after it.
             guard !token.normalized.hasSuffix("'") else { continue }
             // A capital in mid-sentence marks a name, as in "Rene", which isn't a slip for René.
-            if token.text.first?.isUppercase == true && !Self.opensSentence(at: token.offset, in: context.text) {
+            if token.text.first?.isUppercase == true && !Self.opensSentence(at: token.offset, in: context.text)
+                && !Self.capitalizedHolidays.contains(token.normalized) {
                 continue
             }
             if let issue = accentIssue(typed: token.text, at: token.offset, in: context, reportedBySystem: false) {
@@ -210,12 +211,24 @@ struct OrthographicFilter: LinguisticFilter {
         return Lexicon.withoutMarks(letter) != letter
     }
 
+    /// Everyday words whose bare letters also spell a rare word, so a missing accent is
+    /// almost surely one of these: après (not âpres), déjà, où, là, été, même. Not tête:
+    /// "tete" could as well be tète or tété, so the system's guess settles it, or nothing does.
+    static let everydaySpellings: Set<String> = [
+        "après", "très", "déjà", "où", "là", "été", "même", "côté", "fête", "être", "mère",
+        "père", "frère", "école", "café", "thé", "bientôt", "tôt", "forêt", "noël", "pâques", "voilà", "deçà"
+    ]
+
+    /// Holidays written with a capital in mid-sentence that still need their accents: "de Noel" → "de Noël".
+    static let capitalizedHolidays: Set<String> = ["noel", "paques"]
+
     /// The spelling among `spellings` the learner most likely meant by `word`, or nil
     /// when none stands out.
     ///
     /// A lone á or â is à, except where only the verb avoir fits, as in "il á faim".
     /// Otherwise the spelling that keeps a mark wherever the learner put one, and none
-    /// where they didn't, wins: "éléve" is élève rather than élevé.
+    /// where they didn't, wins: "éléve" is élève rather than élevé. An everyday spelling
+    /// settles a tie first.
     static func likeliestSpelling(of word: String, among spellings: [String], after previous: String?,
                                   beforeName: Bool = false) -> String? {
         if spellings.count == 1 {
@@ -227,6 +240,11 @@ struct OrthographicFilter: LinguisticFilter {
                 return "à"
             }
             return ["il", "elle", "on", "ça", "cela", "qui", "y"].contains(previous ?? "") ? "a" : "à"
+        }
+        // "apres" is après far more often than âpres: an everyday word settles the tie.
+        let everyday = spellings.filter { everydaySpellings.contains($0) }
+        if everyday.count == 1 {
+            return everyday[0]
         }
         let letters = Array(word)
         let scored = spellings.map { spelling in
@@ -306,8 +324,16 @@ struct OrthographicFilter: LinguisticFilter {
 
     /// Whether the lexicon knows `word` as written or once its elision is set aside.
     private func knows(_ word: String) -> Bool {
-        lexicon.contains(FrenchTokenizer.normalize(word)) || lexicon.contains(Self.withoutElision(word))
+        let bare = Self.withoutElision(word)
+        return lexicon.contains(FrenchTokenizer.normalize(word)) || lexicon.contains(bare)
+            || Self.everydayWordsLexiqueLacks.contains(bare)
     }
+
+    /// Everyday words Lexique leaves out, which the iOS spellchecker can also miss and
+    /// "fix": appli is not a slip for appui (Codex audit, Dec 19, 2026).
+    static let everydayWordsLexiqueLacks: Set<String> = [
+        "appli", "applis", "wifi", "smartphone", "smartphones", "email", "emails", "podcast", "podcasts"
+    ]
 
     /// Whether a system guess is French: a word the lexicon knows, or a compound whose
     /// every part it knows, as in après-midi, which Lexique leaves out.

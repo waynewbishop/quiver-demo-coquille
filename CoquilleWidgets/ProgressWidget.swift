@@ -53,6 +53,9 @@ struct ProgressWidget: Widget {
         StaticConfiguration(kind: Self.kind, provider: ProgressProvider()) { entry in
             ProgressWidgetView(entry: entry)
         }
+        // Every face pads its own text and runs its painting to the edge, as in Le tableau
+        // du jour; the system's margins would frame the painting in white.
+        .contentMarginsDisabled()
         .configurationDisplayName("Mon français")
         .description("Your week of French, with one of Coquille's paintings each day.")
         #if os(iOS)
@@ -131,7 +134,7 @@ enum ProgressWords {
 
 /// The week's words as seven bars, today last. A day with no writing is a short pale bar.
 private struct WeekBars: View {
-    let days: [(date: Date, words: Int)]
+    let days: [(date: Date, words: Int, wrote: Bool)]
     var height: Double
     var barColor: Color
     var emptyColor: Color
@@ -144,9 +147,12 @@ private struct WeekBars: View {
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(days.indices, id: \.self) { index in
                     let words = days[index].words
+                    let wrote = days[index].wrote
+                    // A day with a checked sentence but no saved words still counts, as
+                    // in the streak: it gets the shortest written bar.
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(words > 0 ? barColor : emptyColor)
-                        .frame(height: words > 0 ? max(height * 0.3, height * Double(words) / Double(peak)) : height * 0.25)
+                        .fill(wrote ? barColor : emptyColor)
+                        .frame(height: wrote ? max(height * 0.3, height * Double(words) / Double(peak)) : height * 0.25)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -364,7 +370,10 @@ struct ProgressRectangularFace: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // The widget's margins are off, so this keeps the text off the edge, as in
+        // Le tableau du jour's Lock Screen face.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
     }
 }
 #endif

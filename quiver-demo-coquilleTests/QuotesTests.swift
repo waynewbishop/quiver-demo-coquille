@@ -115,4 +115,16 @@ final class QuotesTests: XCTestCase {
         XCTAssertTrue(issues.contains { $0.kind == .spelling || $0.original == "Joe" })
         XCTAssertEqual(Quotes.unclosed(in: "a \"b\nc"), [2])
     }
+
+    /// A quoted name comes back in the English as written, whatever the translator did to it.
+    func testTranslationKeepsQuotedText() {
+        XCTAssertEqual(
+            Quotes.restoringQuoted(from: "Je travaille sur «coquille».", in: "I'm working on \"shell\"."),
+            "I'm working on \"coquille\".")
+        XCTAssertEqual(
+            Quotes.restoringQuoted(from: "«Le Chat» et «La Maison»", in: "\"The Cat\" and \"The House\""),
+            "\"Le Chat\" and \"La Maison\"")
+        // A translation that lost or added a quote is left alone.
+        XCTAssertEqual(Quotes.restoringQuoted(from: "«a» et «b»", in: "\"x\" and y"), "\"x\" and y")
+    }
 }

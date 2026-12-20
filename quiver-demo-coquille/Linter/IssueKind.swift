@@ -102,4 +102,37 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
         case .quotation: "Quotation marks"
         }
     }
+
+    /// A short French name for the widgets, at A1, so it fits one line on a French face.
+    var widgetName: String {
+        switch self {
+        case .spelling: "Orthographe"
+        case .gender: "Genre"
+        case .contraction: "Contractions"
+        case .elision: "Élision"
+        case .agreement: "Accords"
+        case .lookAlike: "Homophones"
+        case .accent: "Accents"
+        case .auxiliary: "Être ou avoir"
+        case .participle: "Participes"
+        case .tense: "Temps"
+        case .article: "Articles"
+        case .conjugation: "Conjugaison"
+        case .siClause: "Phrases en si"
+        case .futureAfterQuand: "Futur après quand"
+        case .subjunctive: "Subjonctif"
+        case .objectPronoun: "Pronoms"
+        case .relativePronoun: "Pronoms relatifs"
+        case .wordChoice: "Choix du mot"
+        case .avoirExpression: "Expressions avec avoir"
+        case .negation: "Négation"
+        case .idiom: "Expressions"
+        case .meaning: "Sens"
+        case .etOrEst: "Et ou est"
+        case .preposition: "Prépositions"
+        case .capitalization: "Majuscules"
+        case .number: "Nombres"
+        case .quotation: "Guillemets"
+        }
+    }
 }

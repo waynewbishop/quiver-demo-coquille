@@ -116,6 +116,8 @@ nonisolated struct FrenchGrammar: Grammar {
                     + etreForAvoirIssues(in: $0.tokens) + missingHelperIssues(in: $0.tokens)
                     + missingAvoirIssues(in: $0.tokens) + articleBeforeParticipleIssues(in: $0.tokens)
                     + missingReflexiveHelperIssues(in: $0.tokens) + missingHelperAfterNounIssues(in: $0.tokens)
+                    + reflexiveWithAvoirIssues(in: $0.tokens) + reflexiveVerbFormIssues(in: $0.tokens)
+                    + negatedParticipleWithoutHelperIssues(in: $0.tokens)
             },
             // Before conjugation, so "il faut que je va" gets the subjunctive aille, not vais.
             GrammarRule(identifier: "grammar.subjunctive", layer: .relationalGrammar, targetLevel: .b1) {
@@ -152,10 +154,18 @@ nonisolated struct FrenchGrammar: Grammar {
                 hyphenatedWordIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.doubleDeterminer", layer: .localMorphosyntax, targetLevel: .a1) {
-                doubleDeterminerIssues(in: $0)
+                // "mon l'ami", and with an adjective between: "une nouvelle l'appli".
+                doubleDeterminerIssues(in: $0) + doubledArticleIssues(in: $0.tokens)
             },
-            GrammarRule(identifier: "grammar.quantityDe", layer: .relationalGrammar, targetLevel: .a2) {
-                quantityDesAfterParticipleIssues(in: $0.tokens)
+            GrammarRule(identifier: "grammar.quantityDe", layer: .relationalGrammar, targetLevel: .a2) { sentence in
+                // The word-choice list already fixes "j'ai beaucoup des amis": no second flag.
+                let listed = patternIssues(in: sentence, list: lists[1])
+                let found = quantityArticleIssues(in: sentence.tokens).filter { issue in
+                    !listed.contains { other in
+                        other.offset < issue.offset + issue.length && issue.offset < other.offset + other.length
+                    }
+                }
+                return quantityDesAfterParticipleIssues(in: sentence.tokens) + found
             },
             GrammarRule(identifier: "grammar.etreForm", layer: .relationalGrammar, targetLevel: .a2) {
                 verbFormAfterEtreIssues(in: $0)
@@ -173,14 +183,18 @@ nonisolated struct FrenchGrammar: Grammar {
                 articleNumberIssues(in: $0)
             },
             GrammarRule(identifier: "grammar.agreement", layer: .localMorphosyntax, targetLevel: .a1) {
-                agreementIssues(in: $0)
+                agreementIssues(in: $0) + prenominalAdjectiveIssues(in: $0)
             },
             GrammarRule(identifier: "grammar.lookAlike", layer: .orthography, targetLevel: .a1) {
-                patternIssues(in: $0, list: lists[0])
+                patternIssues(in: $0, list: lists[0]) + commeCiIssues(in: $0.tokens) + soundAlikeLinkIssues(in: $0.tokens)
+                    + commaAfterMaisIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.wordChoice", layer: .contextualSemantics, targetLevel: .a2) {
                 patternIssues(in: $0, list: lists[1]) + ageIssues(in: $0.tokens) + ilYaWithPresentIssues(in: $0.tokens)
-                    + infinitiveAfterContinuerIssues(in: $0.tokens)
+                    + infinitiveAfterContinuerIssues(in: $0.tokens) + infinitiveAfterPrepositionIssues(in: $0.tokens)
+                    + infinitiveAfterModalIssues(in: $0.tokens) + missingQueIssues(in: $0.tokens)
+                    + parceQueBeforeNounIssues(in: $0.tokens) + feelingAdjectiveIssues(in: $0.tokens)
+                    + cestAdjectiveInfinitiveIssues(in: $0.tokens)
             },
             GrammarRule(identifier: "grammar.negation", layer: .relationalGrammar, targetLevel: .a2) {
                 negationIssues(in: $0.tokens)
@@ -198,6 +212,7 @@ nonisolated struct FrenchGrammar: Grammar {
                 countryIssues(in: $0.tokens, countries: countries, trie: countryTrie)
                     + missingPlacePrepositionIssues(in: $0.tokens, countries: countries, trie: countryTrie)
                     + regionAndCityIssues(in: $0.tokens, places: regionsAndCities, trie: regionTrie)
+                    + allerWithoutAIssues(in: $0.tokens)
                     + enArticleIssues(in: $0.tokens)
                     + patternIssues(in: $0, list: lists[4])
             },
@@ -559,7 +574,8 @@ nonisolated struct FrenchGrammar: Grammar {
             if article.normalized == "le",
                knownGender(of: next) == .feminine || isSurelyPlural(word) { continue }
             let isNominal = lexicon.noun(word) != nil || !lexicon.adjectiveLemmas(of: word).isEmpty
-            guard isNominal, !lexicon.isInfinitive(word) else { continue }
+            // "à le petit-déjeuner": a hyphenated noun isn't an infinitive, though it ends like one.
+            guard isNominal, !lexicon.isInfinitive(word) || word.contains("-") else { continue }
             // "j'ai trop de les devoirs" drops the article, which the word-choice list fixes;
             // contracting would give "trop des devoirs", which is still wrong.
             if index >= 2, Self.quantityWords.contains(tokens[index - 1].normalized),
@@ -965,9 +981,10 @@ nonisolated struct FrenchGrammar: Grammar {
                   index == 0 || !["que", "qu'"].contains(tokens[index - 1].normalized) else { continue }
             let readings = lexicon.participles(participle.normalized)
             guard let verb = readings.first?.verb, readings.allSatisfy({ $0.verb == verb }),
-                  !Self.eitherAuxiliaryVerbs.contains(verb) else { continue }
+                  !Self.eitherAuxiliaryVerbs.contains(verb) || movesWithoutObject(verb, participleAt: index + 2, in: tokens)
+            else { continue }
 
-            if Self.etreVerbs.contains(verb) {
+            if Self.etreVerbs.contains(verb) || Self.eitherAuxiliaryVerbs.contains(verb) {
                 var agreed = participle.text
                 if let agreement = Self.subjectAgreement[subject.normalized],
                    let form = lexicon.participle(of: verb, gender: agreement.gender, number: agreement.number) {
@@ -1001,6 +1018,42 @@ nonisolated struct FrenchGrammar: Grammar {
         return issues
     }
 
+    /// Words after rentrer, sortir and the like that show a movement with no object, so the
+    /// verb takes être: "j'ai rentré travailler" → "je suis rentré travailler".
+    private static let movementFollowers: Set<String> = ["à", "au", "aux", "chez", "en", "dans", "tard", "tôt", "hier", "vers", "avec"]
+
+    /// Whether the either-helper verb at `index` is used for a movement, with no object:
+    /// followed by an infinitive, a place word such as à or chez, or the end of the clause.
+    /// Passer is left out, since "j'ai passé" alone usually lost its object ("une heure").
+    private func movesWithoutObject(_ verb: String, participleAt index: Int, in tokens: [Token]) -> Bool {
+        guard !["passer", "repasser"].contains(verb) else { return false }
+        let participle = tokens[index]
+        if participle.endsClause || index + 1 == tokens.count { return true }
+        guard participle.isAdjacentToNext else { return false }
+        let next = tokens[index + 1].normalized
+        // "J'ai monté avec soin les meubles": an object can still come after an avec phrase.
+        if next == "avec", objectFollows(avecAt: index + 1, in: tokens) { return false }
+        if Self.movementFollowers.contains(next) { return true }
+        return lexicon.isInfinitive(next) && lexicon.noun(next) == nil
+    }
+
+    /// Whether a determiner comes later in the clause, after the avec phrase at `index`
+    /// (avec, maybe a determiner, a noun): the verb then has its object after all.
+    private func objectFollows(avecAt index: Int, in tokens: [Token]) -> Bool {
+        var position = index + 1
+        guard position < tokens.count, tokens[index].isAdjacentToNext else { return false }
+        if Self.determiners[tokens[position].normalized] != nil { position += 1 }
+        // The noun of the avec phrase.
+        guard position < tokens.count, !tokens[position].endsClause else { return false }
+        position += 1
+        while position < tokens.count {
+            if Self.determiners[tokens[position].normalized] != nil { return true }
+            if tokens[position].endsClause { return false }
+            position += 1
+        }
+        return false
+    }
+
     // MARK: - Avoir written as être, a missing helper, an article before a participle
 
     /// Verbs that never take a direct object, so être + their participle can't be a
@@ -1008,7 +1061,7 @@ nonisolated struct FrenchGrammar: Grammar {
     private static let intransitiveAvoirVerbs: Set<String> = [
         "courir", "dormir", "marcher", "travailler", "nager", "voyager", "dîner", "déjeuner",
         "pleurer", "rire", "sourire", "skier", "bavarder", "grandir", "vieillir", "exister",
-        "briller", "durer", "coûter", "sembler", "paraître"
+        "briller", "durer", "coûter", "sembler", "paraître", "pleuvoir", "neiger", "plaire"
     ]
 
     /// Words after a determiner that name a time, so "il est payé le vendredi" stays a passive.
@@ -1993,12 +2046,19 @@ nonisolated struct FrenchGrammar: Grammar {
             // Lexique lists n' and y as verb forms; a pronoun, ne or an elision is never the verb here.
             guard !Self.preverbalWords.contains(verbToken.normalized), !verbToken.normalized.hasSuffix("'") else { continue }
             let readings = lexicon.conjugations(verbToken.normalized)
+            // "je vous suis": after another subject pronoun, nous or vous is the object.
+            if ["nous", "vous"].contains(subject.normalized), index > 0,
+               Self.subjectPronouns.contains(tokens[index - 1].normalized) { continue }
             // "le boulanger nous a donné": mid-clause, nous or vous before a third-person verb is the object.
             if ["nous", "vous"].contains(subject.normalized), index > 0, !tokens[index - 1].endsClause,
                readings.contains(where: { $0.codes.contains { $0.hasSuffix("3s") || $0.hasSuffix("3p") } }) { continue }
+            // "suis" is both être and suivre: when one reading is être or avoir, that's the
+            // one a learner means ("nous suis allés" → "nous sommes allés").
+            let auxiliaries = readings.filter { ["être", "avoir"].contains($0.verb) }
+            let chosen = readings.count == 1 ? readings.first : (auxiliaries.count == 1 ? auxiliaries.first : nil)
             guard !readings.isEmpty,
                   !readings.contains(where: { $0.codes.contains { $0.hasSuffix(person) } }),
-                  let reading = readings.first, readings.count == 1,
+                  let reading = chosen,
                   let tense = Self.tensePriority.first(where: { tense in reading.codes.contains { $0.hasPrefix(tense) } }),
                   let fix = lexicon.conjugate(reading.verb, tense + person),
                   fix != verbToken.normalized else { continue }
@@ -3007,6 +3067,9 @@ nonisolated struct FrenchGrammar: Grammar {
                   let entry = lexicon.noun(noun.normalized) else { continue }
             // "je le porte tous les jours": le is a pronoun, so porte is a verb with no adjective.
             if text.mayBePronoun[index] { continue }
+            // "une autre longue journée": autre is an adjective there, and longue goes with journée.
+            if !lexicon.adjectiveLemmas(of: noun.normalized).isEmpty, index + 3 < tokens.count,
+               adjective.isAdjacentToNext, lexicon.noun(tokens[index + 3].normalized) != nil { continue }
 
             let word = adjective.normalized
             // Past participles ("des pommes achetées") are verb forms with their own rules.
@@ -3039,6 +3102,167 @@ nonisolated struct FrenchGrammar: Grammar {
         }
         return issues
     }
+
+    // MARK: - Adjectives before the noun
+
+    /// The common short adjectives that go before the noun: une bonne journée, mes nouvelles chaussures.
+    private static let prenominalAdjectives: Set<String> = [
+        "bon", "mauvais", "beau", "joli", "grand", "petit", "gros", "nouveau", "vieux", "jeune", "long",
+        "premier", "dernier", "meilleur", "haut", "vrai"
+    ]
+
+    /// Of those, the ones that sound wrong after the noun in everyday French. Grand, jeune,
+    /// vieux and long are left out, since "un homme grand" and "les cheveux longs" are right.
+    private static let beforeTheNounOnly: Set<String> = ["bon", "mauvais", "beau", "joli", "nouveau", "petit"]
+
+    /// Verbs that take a noun and then an adjective about it: "je trouve le film bon".
+    private static let objectComplementVerbs: Set<String> = ["trouver", "rendre", "juger", "croire", "garder", "laisser"]
+
+    /// The masculine forms used before a vowel: un bel ami, un nouvel appartement, un vieil homme.
+    private static let beforeVowelForms: [String: String] = ["beau": "bel", "nouveau": "nouvel", "vieux": "vieil"]
+
+    /// The form of a prenominal adjective that goes right before `noun`, or `nil` if Lexique doesn't list it.
+    private func prenominalForm(of lemma: String, before noun: Token, gender: Gender, number: GrammaticalNumber) -> String? {
+        if gender == .masculine, number == .singular, noun.startsWithVowelOrH, let form = Self.beforeVowelForms[lemma] {
+            return form
+        }
+        return lemma == "bon" && gender == .masculine && number == .singular
+            ? "bon" : lexicon.adjective(lemma: lemma, gender: gender, number: number)
+    }
+
+    /// Checks the short adjectives that go before the noun:
+    ///
+    /// - agreement before the noun: "mes nouveaux chaussures" → "nouvelles", "une autre jour" → "un autre";
+    /// - bien where bon is meant: "une bien journée" → "une bonne journée";
+    /// - one of them after the noun: "mes chaussures nouvelles" → "mes nouvelles chaussures" (a warning).
+    private func prenominalAdjectiveIssues(in text: TaggedText) -> [Issue] {
+        let tokens = text.tokens
+        var issues: [Issue] = []
+        guard tokens.count >= 3 else { return issues }
+        for index in 0..<(tokens.count - 2) {
+            let determiner = tokens[index]
+            let middle = tokens[index + 1]
+            let last = tokens[index + 2]
+            guard let marked = Self.determiners[determiner.normalized], !text.mayBePronoun[index],
+                  determiner.isAdjacentToNext, middle.isAdjacentToNext else { continue }
+
+            // Determiner, adjective, noun.
+            if let entry = lexicon.noun(last.normalized), !last.normalized.hasSuffix("'"),
+               !Self.prepositions.contains(last.normalized), !["et", "ou", "que", "qui"].contains(last.normalized),
+               Self.determiners[last.normalized] == nil, let gender = knownGender(of: last) ?? entry.gender,
+               middle.normalized == "bien"
+                || lexicon.adjectiveLemmas(of: middle.normalized).contains(where: { Self.prenominalAdjectives.contains($0) || $0 == "autre" }) {
+                // The determiner's number wins: "la première fois", where fois is listed as plural.
+                let number = marked.number ?? entry.number ?? .singular
+                if middle.normalized == "bien", Self.indefiniteOrPossessive.contains(determiner.normalized),
+                   lexicon.adjectiveLemmas(of: last.normalized).isEmpty,
+                   let good = prenominalForm(of: "bon", before: last, gender: gender, number: number) {
+                    issues.append(issue(
+                        .wordChoice, .error, from: index + 1, through: index + 1, in: tokens,
+                        replacement: good,
+                        explanation: explanations.render(.wordChoice, [
+                            "note": "Before a noun, good is bon (bonne, bons, bonnes); bien is the adverb, well.",
+                            "fix": good
+                        ]),
+                        source: "Adjective rule · Lexique"
+                    ))
+                    continue
+                }
+                let lemmas = lexicon.adjectiveLemmas(of: middle.normalized)
+                if let lemma = lemmas.first(where: { Self.prenominalAdjectives.contains($0) }) {
+                    if let expected = prenominalForm(of: lemma, before: last, gender: gender, number: number),
+                       expected != middle.normalized {
+                        issues.append(issue(
+                            .agreement, .error, from: index + 1, through: index + 1, in: tokens,
+                            replacement: matchingCase(of: middle.text, expected),
+                            explanation: explanations.render(.agreementGender, [
+                                "noun": last.text, "gender": gender.rawValue, "number": number.rawValue
+                            ]),
+                            source: "Agreement rule · Lexique"
+                        ))
+                    }
+                }
+                // "des petits pain": a plural article and adjective need a plural noun.
+                if marked.number == .plural, entry.number == .singular, !last.normalized.hasSuffix("s"),
+                   !last.normalized.hasSuffix("x"), let plural = plural(of: last.normalized, gender: entry.gender) {
+                    issues.append(issue(
+                        .article, .error, from: index + 2, through: index + 2, in: tokens,
+                        replacement: matchingCase(of: last.text, plural),
+                        explanation: explanations.render(.articleNumberSingular, [
+                            "article": determiner.normalized, "fix": determiner.normalized + " " + middle.text + " " + plural
+                        ]),
+                        source: "Article rule · Lexique"
+                    ))
+                    continue
+                }
+                // "une autre jour": the article must match the noun, past the adjective.
+                if lemmas.contains(where: { Self.prenominalAdjectives.contains($0) || $0 == "autre" }),
+                   number == .singular, let markedGender = marked.gender, markedGender != gender,
+                   let fixed = Self.articlePairs[determiner.normalized] {
+                    issues.append(issue(
+                        .gender, .error, from: index, through: index, in: tokens,
+                        replacement: matchingCase(of: determiner.text, fixed),
+                        explanation: explanations.render(.articleGender, [
+                            "noun": last.text, "gender": gender.rawValue, "article": fixed
+                        ]),
+                        source: "Gender rule · Lexique"
+                    ))
+                }
+                continue
+            }
+
+            // Determiner, noun, adjective that belongs before it, judged only right after a
+            // verb or a preposition: "j'ai vu un film nouveau", "avec l'équipe nouvelle". A bare
+            // phrase, "une maison nouvelle", or a subject can put the adjective after for contrast.
+            guard index > 0, tokens[index - 1].isAdjacentToNext,
+                  lexicon.isVerb(tokens[index - 1].normalized) || !lexicon.participles(tokens[index - 1].normalized).isEmpty
+                    || Self.prepositions.contains(tokens[index - 1].normalized),
+                  lexicon.noun(middle.normalized) != nil,
+                  !lexicon.adjectiveLemmas(of: middle.normalized).contains(where: { Self.prenominalAdjectives.contains($0) || $0 == "autre" }),
+                  let gender = knownGender(of: middle) ?? lexicon.noun(middle.normalized)?.gender ?? marked.gender,
+                  !lexicon.isVerb(last.normalized),
+                  let lemma = lexicon.adjectiveLemmas(of: last.normalized).first(where: { Self.beforeTheNounOnly.contains($0) }),
+                  last.endsClause || index + 3 == tokens.count
+                    || (lexicon.noun(tokens[index + 3].normalized) == nil
+                        // "des enfants petits et grands": a pair of adjectives stays after the noun.
+                        && !["et", "ou", "mais", "que", "qu'"].contains(tokens[index + 3].normalized)),
+                  !tokens[max(0, index - 2)..<index].contains(where: { token in
+                      Self.objectComplementVerbs.contains { isForm(token.normalized, of: $0) }
+                  }) else { continue }
+            let number = lexicon.noun(middle.normalized)?.number ?? marked.number ?? .singular
+            // An adjective that doesn't agree ("une maison nouveau") is the agreement rule's:
+            // one fix at a time.
+            guard lexicon.adjective(lemma: lemma, gender: gender, number: number) == last.normalized,
+                  let form = prenominalForm(of: lemma, before: middle, gender: gender, number: number) else { continue }
+            let article: String
+            switch determiner.normalized {
+            case "des": article = "de"
+            case "l'": article = gender == .feminine ? "la" : "le"
+            default: article = determiner.normalized
+            }
+            let phrase = article + " " + form + " " + middle.text
+            issues.append(issue(
+                .wordChoice, .warning, from: index, through: index + 2, in: tokens,
+                replacement: matchingCase(of: determiner.text, phrase),
+                explanation: explanations.render(.wordChoice, [
+                    "note": "\(lemma.prefix(1).uppercased() + lemma.dropFirst()) is one of the short adjectives that go before the noun.",
+                    "fix": phrase
+                ]),
+                source: "Adjective rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Determiners after which bien can only be a mistake for bon: "une bien journée".
+    private static let indefiniteOrPossessive: Set<String> = [
+        "un", "une", "des", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "votre", "leur"
+    ]
+
+    /// Each gendered article with its other-gender form, for a noun the adjective hides.
+    private static let articlePairs: [String: String] = [
+        "un": "une", "une": "un", "le": "la", "la": "le", "ce": "cette", "cette": "ce"
+    ]
 
     // MARK: - Age
 
@@ -3103,6 +3327,538 @@ nonisolated struct FrenchGrammar: Grammar {
         return issues
     }
 
+    /// Determiners that already give a noun its article, so an l' after them is one too many.
+    private static let determinersBeforeAdjective: Set<String> = [
+        "un", "une", "mon", "ma", "ton", "ta", "son", "sa", "notre", "votre", "leur", "ce", "cet", "cette"
+    ]
+
+    /// Flags a second article inside a noun phrase: "une nouvelle l'appli" → "une nouvelle
+    /// appli". Only a determiner, then an adjective Lexique knows, then l' on the noun.
+    private func doubledArticleIssues(in tokens: [Token]) -> [Issue] {
+        tokens.indices.dropFirst(2).compactMap { index -> Issue? in
+            guard tokens[index].normalized == "l'", index + 1 < tokens.count, tokens[index].isAdjacentToNext,
+                  tokens[index - 1].isAdjacentToNext, tokens[index - 2].isAdjacentToNext,
+                  Self.determinersBeforeAdjective.contains(tokens[index - 2].normalized),
+                  !lexicon.adjectiveLemmas(of: tokens[index - 1].normalized).isEmpty else { return nil }
+            let noun = tokens[index + 1]
+            return issue(
+                .article, .error, from: index, through: index + 1, in: tokens,
+                replacement: noun.text,
+                explanation: explanations.render(.doubledArticle, [
+                    "determiner": tokens[index - 2].normalized, "fix": noun.text
+                ]),
+                source: "Determiner rule"
+            )
+        }
+    }
+
+    /// "Comme si, comme ça" → "comme ci, comme ça" (so-so). The look-alike list can't see
+    /// it, since a phrase there can't span the comma, so this checks it directly: si right
+    /// after comme, with comme ça next, whatever punctuation stands between, and the
+    /// sentence ending there.
+    private func commeCiIssues(in tokens: [Token]) -> [Issue] {
+        tokens.indices.dropFirst().compactMap { index -> Issue? in
+            guard tokens[index].normalized == "si", tokens[index - 1].normalized == "comme",
+                  tokens[index - 1].isAdjacentToNext, index + 2 < tokens.count,
+                  tokens[index + 1].normalized == "comme", tokens[index + 2].normalized == "ça",
+                  // So-so ends its clause; "comme si, comme ça, il allait…" is "as if".
+                  index + 3 == tokens.count || tokens[index + 2].endsSentence else { return nil }
+            return issue(
+                .lookAlike, .error, from: index, through: index, in: tokens,
+                replacement: matchingCase(of: tokens[index].text, "ci"),
+                explanation: explanations.render(.lookAlike, [
+                    "note": "Comme ci, comme ça (so-so) is written with ci; si sounds the same but means if.",
+                    "fix": "ci"
+                ]),
+                source: "Look-alike list"
+            )
+        }
+    }
+
+    // MARK: - Slips from real journal entries (Dec 2026)
+
+    /// Quantity words that take plain de: "beaucoup de thé", "trop de travail".
+    private static let plainDeQuantities: Set<String> = ["beaucoup", "trop", "assez", "peu", "tellement", "autant", "énormément"]
+
+    /// Flags du, de la, de l' or des after a quantity word: "beaucoup du thé" → "beaucoup de thé".
+    ///
+    /// A warning, and silent when the noun goes on with que, qui, de and the like ("beaucoup
+    /// des enfants de l'école"), after a verb that takes de ("parler beaucoup des vacances"),
+    /// and where the participle rule or the word-choice list already speaks.
+    private func quantityArticleIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices where index + 2 < tokens.count {
+            let quantity = tokens[index]
+            guard Self.plainDeQuantities.contains(quantity.normalized), quantity.isAdjacentToNext else { continue }
+            var article = index + 1
+            let first = tokens[article].normalized
+            if first == "de", tokens[article].isAdjacentToNext, article + 2 < tokens.count,
+               ["la", "l'"].contains(tokens[article + 1].normalized) {
+                article += 1
+            } else if !["du", "des"].contains(first) {
+                continue
+            }
+            let noun = tokens[article + 1]
+            guard tokens[article].isAdjacentToNext, noun.text.first?.isLowercase == true,
+                  lexicon.noun(noun.normalized) != nil, !lexicon.isInfinitive(noun.normalized) || noun.normalized.contains("-"),
+                  !["autres", "uns", "unes", "mêmes", "monde"].contains(noun.normalized) else { continue }
+            // As a subject, "beaucoup des candidats ont réussi" can mean many of a known group.
+            if first == "des", index == 0 || tokens[index - 1].endsClause { continue }
+            // The participle rule judges "j'ai mangé beaucoup des pommes".
+            if first == "des", index >= 2, Self.avoirTenses[tokens[index - 2].normalized] != nil,
+               !lexicon.participles(tokens[index - 1].normalized).isEmpty { continue }
+            if index >= 1, Self.verbsTakingDe.contains(where: { isForm(tokens[index - 1].normalized, of: $0) }) { continue }
+            var next = article + 2
+            if noun.isAdjacentToNext, next < tokens.count, !lexicon.adjectiveLemmas(of: tokens[next].normalized).isEmpty { next += 1 }
+            if noun.isAdjacentToNext, next < tokens.count, Self.groupComplements.contains(tokens[next].normalized) { continue }
+            let elides = noun.startsWithVowel
+            issues.append(issue(
+                .article, .warning, from: index + 1, through: elides ? article + 1 : article, in: tokens,
+                replacement: elides ? "d'" + noun.text : "de",
+                explanation: explanations.render(.quantityDe, ["quantity": quantity.normalized]),
+                source: "Quantity rule"
+            ))
+        }
+        return issues
+    }
+
+    /// The infinitive of a word that can only be a conjugated verb, or `nil`: "mange" → "manger".
+    /// Nouns, adjectives, participles and infinitives are left alone.
+    private func infinitiveOfFiniteVerb(_ token: Token) -> String? {
+        let word = token.normalized
+        guard token.text.first?.isLowercase == true, lexicon.noun(word) == nil, lexicon.adjectiveLemmas(of: word).isEmpty,
+              lexicon.participles(word).isEmpty, !lexicon.isInfinitive(word) else { return nil }
+        let readings = lexicon.conjugations(word)
+        guard let verb = readings.first?.verb, readings.allSatisfy({ $0.verb == verb }) else { return nil }
+        return verb
+    }
+
+    /// Flags a conjugated verb straight after de, pour or sans, which take the infinitive:
+    /// "j'ai besoin de mange" → "de manger", "pour prépare" → "pour préparer".
+    private func infinitiveAfterPrepositionIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast() where tokens[index].isAdjacentToNext {
+            guard ["de", "d'", "pour", "sans"].contains(tokens[index].normalized),
+                  let infinitive = infinitiveOfFiniteVerb(tokens[index + 1]) else { continue }
+            // De before a vowel elides: "de écouter" is the elision rule's.
+            if tokens[index].normalized == "de", infinitive.first.map({ "aeiouéèêh".contains($0) }) == true { continue }
+            issues.append(issue(
+                .conjugation, .error, from: index + 1, through: index + 1, in: tokens,
+                replacement: infinitive,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "After \(tokens[index].normalized == "d'" ? "de" : tokens[index].normalized), a verb stays in the infinitive.",
+                    "fix": infinitive
+                ]),
+                source: "Infinitive rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Verbs whose next verb is always an infinitive: "je peux courir", "il va pleuvoir".
+    private static let modalVerbs: Set<String> = ["pouvoir", "vouloir", "devoir", "aller", "falloir", "savoir"]
+
+    /// Words that can stand between the modal and its infinitive.
+    private static let betweenModalAndVerb: Set<String> = ["pas", "plus", "jamais", "bien", "vraiment", "aussi", "toujours", "encore", "déjà"]
+
+    /// Flags a participle or conjugated verb after pouvoir, vouloir, devoir, aller and falloir,
+    /// which take the infinitive: "je ne peux pas couru" → "courir", "il va fait beau" → "faire".
+    private func infinitiveAfterModalIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast() where tokens[index].isAdjacentToNext {
+            let modal = tokens[index]
+            // Puis is "then" far more often than a form of pouvoir.
+            guard lexicon.noun(modal.normalized) == nil, !["a", "puis"].contains(modal.normalized),
+                  lexicon.conjugations(modal.normalized).contains(where: { Self.modalVerbs.contains($0.verb) }) else { continue }
+            var verb = index + 1
+            while verb < tokens.count - 1, verb < index + 3, tokens[verb].isAdjacentToNext,
+                  Self.betweenModalAndVerb.contains(tokens[verb].normalized) { verb += 1 }
+            let token = tokens[verb]
+            guard token.text.first?.isLowercase == true, !lexicon.isInfinitive(token.normalized),
+                  !Self.preverbalWords.contains(token.normalized),
+                  lexicon.noun(token.normalized) == nil else { continue }
+            let infinitive: String
+            let participles = lexicon.participles(token.normalized)
+            if let first = participles.first?.verb, participles.allSatisfy({ $0.verb == first }),
+               // Aller and savoir take an adjective-like participle less clearly: "ça va, fini".
+               !(["aller", "savoir"].contains(where: { isForm(modal.normalized, of: $0) })
+                 && !lexicon.adjectiveLemmas(of: token.normalized).isEmpty) {
+                infinitive = first
+            } else if let finite = infinitiveOfFiniteVerb(token), !Self.modalVerbs.contains(finite) {
+                infinitive = finite
+            } else {
+                continue
+            }
+            issues.append(issue(
+                .conjugation, .error, from: verb, through: verb, in: tokens,
+                replacement: infinitive,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "After a verb like pouvoir, vouloir, devoir or aller, the second verb stays in the infinitive.",
+                    "fix": infinitive
+                ]),
+                source: "Infinitive rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Verbs that introduce what someone thinks or says, which need que before a clause.
+    private static let verbsBeforeQue: Set<String> = ["penser", "espérer", "croire", "dire", "trouver", "savoir"]
+
+    /// Subjects that start the clause after one of those verbs.
+    private static let clauseSubjects: Set<String> = ["il", "elle", "on", "ils", "elles", "je", "j'", "tu", "nous", "c'", "ce", "ça"]
+
+    /// Flags a clause after penser, espérer, croire or dire with no que: "j'espère le match
+    /// est bien" → "j'espère que le match", "je pense il pleut" → "je pense qu'il pleut".
+    private func missingQueIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) where tokens[index].isAdjacentToNext {
+            let verb = tokens[index]
+            guard lexicon.noun(verb.normalized) == nil,
+                  lexicon.conjugations(verb.normalized).contains(where: { Self.verbsBeforeQue.contains($0.verb) })
+                    || lexicon.participles(verb.normalized).contains(where: { Self.verbsBeforeQue.contains($0.verb) })
+            else { continue }
+            let next = tokens[index + 1]
+            var verbAt: Int?
+            if Self.clauseSubjects.contains(next.normalized), next.normalized != "vous" {
+                var at = index + 2
+                if at < tokens.count - 1, ["ne", "n'"].contains(tokens[at].normalized) { at += 1 }
+                verbAt = at
+            } else if let subject = nounSubject(at: index + 1, in: tokens) {
+                verbAt = subject.end
+            }
+            guard let at = verbAt, at < tokens.count, tokens[at - 1].isAdjacentToNext,
+                  isOnlyFiniteVerb(tokens[at]) || ["est", "a", "sont", "ont", "va", "vont", "fait"].contains(tokens[at].normalized)
+            else { continue }
+            // "je sais tu es là" is flagged, but "dis-moi" and "je te dis" never reach here.
+            let que = next.startsWithVowelOrH ? "qu'" : "que "
+            let fix = verb.text + " " + que + next.text
+            issues.append(issue(
+                .wordChoice, .error, from: index, through: index + 1, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "A whole sentence after penser, espérer, croire or dire needs que first, though English can drop that.",
+                    "fix": fix.lowercased()
+                ]),
+                source: "Que rule"
+            ))
+        }
+        return issues
+    }
+
+    /// What parce que and an article become with à cause de: "parce que des allergies" → "à cause des allergies".
+    private static let causeOfArticle: [String: String] = [
+        "des": "des", "les": "des", "du": "du", "le": "du", "la": "de la", "l'": "de l'",
+        "mon": "de mon", "ma": "de ma", "mes": "de mes", "ton": "de ton", "ta": "de ta", "tes": "de tes",
+        "son": "de son", "sa": "de sa", "ses": "de ses", "notre": "de notre", "nos": "de nos",
+        "votre": "de votre", "vos": "de vos", "leur": "de leur", "leurs": "de leurs",
+        "un": "d'un", "une": "d'une", "ce": "de ce", "cette": "de cette", "ces": "de ces"
+    ]
+
+    /// Flags parce que before a noun with no verb after it: "parce que des allergies" →
+    /// "à cause des allergies". Parce que needs a whole clause; à cause de takes a noun.
+    private func parceQueBeforeNounIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(3) {
+            guard tokens[index].normalized == "parce", tokens[index + 1].normalized == "que",
+                  tokens[index].isAdjacentToNext, tokens[index + 1].isAdjacentToNext, tokens[index + 2].isAdjacentToNext,
+                  let cause = Self.causeOfArticle[tokens[index + 2].normalized],
+                  lexicon.noun(tokens[index + 3].normalized) != nil else { continue }
+            var end = index + 3
+            // Commas can set off an aside, "parce que le train, finalement, roulait", so the
+            // search for a verb runs to the end of the sentence.
+            while end < tokens.count - 1, !tokens[end].endsSentence { end += 1 }
+            // Any word after the noun that could be a verb makes it a clause: "parce que la pluie tombe".
+            guard index + 4 > end || !tokens[(index + 4)...end].contains(where: { !lexicon.conjugations($0.normalized).isEmpty })
+            else { continue }
+            let fix = matchingCase(of: tokens[index].text, "à cause " + cause)
+            issues.append(issue(
+                .wordChoice, .error, from: index, through: index + 2, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "Parce que needs a verb after it; before a noun alone, French says à cause de.",
+                    "fix": fix.lowercased()
+                ]),
+                source: "Word-choice rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Feelings a thing gives you, written as the -ant adjective after c'est: "c'était amusant".
+    private static let feelingAdjectives: [String: String] = [
+        "amusé": "amusant", "amuse": "amusant", "intéressé": "intéressant", "intéresse": "intéressant",
+        "fatigué": "fatigant", "déçu": "décevant", "stressé": "stressant", "épuisé": "épuisant",
+        "passionné": "passionnant", "énervé": "énervant", "étonné": "étonnant", "surpris": "surprenant",
+        "relaxé": "relaxant", "ennuyé": "ennuyeux", "ennuie": "ennuyeux"
+    ]
+
+    /// Flags a person's feeling after c'est or c'était, where the thing itself is meant:
+    /// "c'était amusé" → "c'était amusant" (amusé is how you felt; amusant is what it was).
+    private func feelingAdjectiveIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) where tokens[index].normalized == "c'" {
+            guard ["est", "était", "sera", "serait"].contains(tokens[index + 1].normalized),
+                  tokens[index].isAdjacentToNext, tokens[index + 1].isAdjacentToNext else { continue }
+            var word = index + 2
+            if word < tokens.count - 1, ["très", "vraiment", "trop", "si", "assez", "super"].contains(tokens[word].normalized),
+               tokens[word].isAdjacentToNext { word += 1 }
+            guard let fix = Self.feelingAdjectives[tokens[word].normalized] else { continue }
+            issues.append(issue(
+                .wordChoice, .error, from: word, through: word, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "\(tokens[word].normalized) is how a person feels; for what the thing was, French uses the -ant adjective.",
+                    "fix": fix
+                ]),
+                source: "Word-choice rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags a comma after mais that belongs before it: "j'ai couru mais, c'était dur" →
+    /// "j'ai couru, mais c'était dur". A warning: the comma goes before the linking word.
+    private func commaAfterMaisIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropFirst().dropLast() {
+            let previous = tokens[index - 1], mais = tokens[index]
+            guard mais.normalized == "mais", previous.isAdjacentToNext, mais.gap.hasPrefix(","),
+                  // "mais, bien sûr" and "non, mais, …" stay: only a clause with a subject after it counts.
+                  Self.clauseSubjects.contains(tokens[index + 1].normalized) || tokens[index + 1].normalized == "vous"
+            else { continue }
+            let fix = previous.text + ", " + mais.text
+            let explanation = explanations.render(.wordChoice, ["note": "The comma goes before mais, not after it.", "fix": fix])
+            issues.append(Issue(
+                kind: .wordChoice, severity: .warning,
+                offset: previous.offset, length: mais.end + 1 - previous.offset,
+                original: previous.text + previous.gap + mais.text + ",",
+                replacement: fix,
+                reason: explanation.reason, hint: explanation.hint, source: "Punctuation rule"
+            ))
+        }
+        return issues
+    }
+
+    /// The reflexive pronoun for each subject.
+    private static let reflexiveFor: [String: String] = [
+        "je": "me", "j'": "me", "tu": "te", "il": "se", "elle": "se", "on": "se",
+        "nous": "nous", "vous": "vous", "ils": "se", "elles": "se"
+    ]
+
+    /// The reflexive pronoun joined to a form of être: "me suis", "s'est", "t'es".
+    private func reflexiveAndEtre(_ pronoun: String, _ etre: String) -> String {
+        if ["me", "te", "se"].contains(pronoun), let first = etre.first, "eéêa".contains(first) {
+            return String(pronoun.prefix(1)) + "'" + etre
+        }
+        return pronoun + " " + etre
+    }
+
+    /// Flags avoir with a reflexive verb: "j'ai me douche" → "je me suis douché". Reflexive
+    /// verbs take être in the passé composé, and the pronoun goes before the helper.
+    private func reflexiveWithAvoirIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(3) {
+            let subject = tokens[index], avoir = tokens[index + 1], pronoun = tokens[index + 2], verbToken = tokens[index + 3]
+            guard subject.isAdjacentToNext, avoir.isAdjacentToNext, pronoun.isAdjacentToNext,
+                  let person = Self.subjectPersons[subject.normalized], Self.avoirTenses[avoir.normalized] == "ip",
+                  lexicon.conjugate("avoir", "ip" + person) == avoir.normalized,
+                  let reflexive = Self.reflexiveFor[subject.normalized],
+                  [reflexive, String(reflexive.prefix(1)) + "'"].contains(pronoun.normalized),
+                  !["nous", "vous"].contains(reflexive) else { continue }
+            let word = verbToken.normalized
+            let verb = lexicon.participles(word).first?.verb ?? (lexicon.isInfinitive(word) ? word : nil)
+                ?? lexicon.conjugations(word).first?.verb
+            guard let verb, lexicon.noun(word) == nil || !lexicon.conjugations(word).isEmpty,
+                  let etre = lexicon.conjugate("être", "ip" + person) else { continue }
+            let agreement = Self.subjectAgreement[subject.normalized] ?? (.masculine, .singular)
+            guard let participle = lexicon.participle(of: verb, gender: agreement.gender, number: agreement.number) else { continue }
+            let pronounText = subject.normalized == "j'" ? matchingCase(of: subject.text, "je") : subject.text
+            let fix = pronounText + " " + reflexiveAndEtre(reflexive, etre) + " " + participle
+            issues.append(issue(
+                .auxiliary, .error, from: index, through: index + 3, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.reflexiveAuxiliary, ["fix": fix.lowercased()]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags an infinitive where a reflexive verb needs a conjugated form or a participle:
+    /// "je me réveiller tôt" → "je me réveille", "je me suis réveiller" → "je me suis réveillé".
+    private func reflexiveVerbFormIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) where opensClause(tokens, subjectAt: index) {
+            let subject = tokens[index], pronoun = tokens[index + 1]
+            guard subject.isAdjacentToNext, pronoun.isAdjacentToNext,
+                  let person = Self.subjectPersons[subject.normalized],
+                  let reflexive = Self.reflexiveFor[subject.normalized],
+                  [reflexive, String(reflexive.prefix(1)) + "'"].contains(pronoun.normalized),
+                  !["nous", "vous"].contains(reflexive) else { continue }
+            var at = index + 2
+            let etre = tokens[at]
+            let afterEtre = lexicon.conjugations(etre.normalized).contains { $0.verb == "être" }
+            if afterEtre {
+                guard etre.isAdjacentToNext, at + 1 < tokens.count else { continue }
+                at += 1
+            }
+            let word = tokens[at].normalized
+            // After je me or elle se, "coucher" can only be the verb, though Lexique also lists the noun.
+            guard word.hasSuffix("er"), lexicon.isInfinitive(word) else { continue }
+            let fix: String
+            if afterEtre {
+                let agreement = Self.subjectAgreement[subject.normalized] ?? (.masculine, .singular)
+                guard let participle = lexicon.participle(of: word, gender: agreement.gender, number: agreement.number) else { continue }
+                fix = participle
+            } else {
+                guard let present = lexicon.conjugate(word, "ip" + person) else { continue }
+                fix = present
+            }
+            issues.append(issue(
+                .conjugation, .error, from: at, through: at, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": afterEtre
+                        ? "After the helper, the verb is the past participle, ending in é."
+                        : "Right after its subject, the verb is conjugated, not left in the infinitive.",
+                    "fix": fix
+                ]),
+                source: "Conjugation rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags a participle between ne and pas with no helper: "il ne plu pas" → "il n'a pas plu".
+    private func negatedParticipleWithoutHelperIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(3) {
+            let subject = tokens[index], ne = tokens[index + 1], participle = tokens[index + 2], pas = tokens[index + 3]
+            guard subject.isAdjacentToNext, ne.isAdjacentToNext, participle.isAdjacentToNext,
+                  let person = Self.subjectPersons[subject.normalized], ["ne", "n'"].contains(ne.normalized),
+                  ["pas", "jamais", "plus", "rien"].contains(pas.normalized),
+                  lexicon.conjugations(participle.normalized).isEmpty, lexicon.noun(participle.normalized) == nil,
+                  let verb = participleVerb(participle.normalized) else { continue }
+            let usesEtre = Self.etreVerbs.contains(verb)
+            guard let helper = lexicon.conjugate(usesEtre ? "être" : "avoir", "ip" + person) else { continue }
+            let fix = "n'" + helper + " " + pas.text + " " + participle.text
+            issues.append(issue(
+                .auxiliary, .error, from: index + 1, through: index + 3, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "The past needs its helper, and ne … pas goes around the helper.", "fix": fix
+                ]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
+    /// Adjectives that take de before an infinitive after c'est: "c'est bien de voir le soleil".
+    private static let adjectivesTakingDe: Set<String> = [
+        "bien", "bon", "important", "difficile", "facile", "agréable", "sympa", "super", "génial", "dur",
+        "possible", "impossible", "nécessaire", "utile", "gentil", "intéressant", "amusant", "normal", "dommage", "mieux"
+    ]
+
+    /// Flags c'est and an adjective straight before an infinitive: "c'est bien voir le
+    /// soleil" → "c'est bien de voir".
+    private func cestAdjectiveInfinitiveIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(3) where tokens[index].normalized == "c'" {
+            let adjective = tokens[index + 2], infinitive = tokens[index + 3]
+            guard ["est", "était", "sera", "serait"].contains(tokens[index + 1].normalized),
+                  tokens[index].isAdjacentToNext, tokens[index + 1].isAdjacentToNext, adjective.isAdjacentToNext,
+                  Self.adjectivesTakingDe.contains(adjective.normalized),
+                  lexicon.isInfinitive(infinitive.normalized), lexicon.noun(infinitive.normalized) == nil else { continue }
+            let de = infinitive.startsWithVowelOrH ? "d'" : "de "
+            let fix = adjective.text + " " + de + infinitive.text
+            issues.append(issue(
+                .preposition, .error, from: index + 2, through: index + 3, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "After c'est and an adjective, de comes before the infinitive.", "fix": fix
+                ]),
+                source: "Preposition rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags aller before a place with no à: "je suis allé la station-service" → "à la
+    /// station-service", "je vais le parc" → "au parc". A pronoun before an infinitive
+    /// ("je vais la voir") and a time ("il va le matin") are left alone.
+    private func allerWithoutAIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast(2) where tokens[index].isAdjacentToNext {
+            let aller = tokens[index]
+            guard lexicon.noun(aller.normalized) == nil, aller.normalized != "va" || index == 0 || tokens[index - 1].normalized != "ça",
+                  lexicon.conjugations(aller.normalized).contains(where: { $0.verb == "aller" })
+                    || lexicon.participles(aller.normalized).contains(where: { $0.verb == "aller" }) else { continue }
+            let article = tokens[index + 1]
+            let noun = tokens[index + 2]
+            let mapped: String
+            switch article.normalized {
+            case "le": mapped = "au"
+            case "les": mapped = "aux"
+            case "la": mapped = "à la"
+            case "l'": mapped = "à l'"
+            default: continue
+            }
+            guard article.isAdjacentToNext, noun.text.first?.isLowercase == true,
+                  lexicon.noun(noun.normalized) != nil, !lexicon.isInfinitive(noun.normalized) || noun.normalized.contains("-"),
+                  !Self.timeWords.contains(noun.normalized), !lexicon.isVerb(noun.normalized) || noun.normalized.contains("-")
+            else { continue }
+            let fix = mapped + (article.normalized == "l'" ? "" : " ") + noun.text
+            issues.append(issue(
+                .preposition, .error, from: index + 1, through: index + 2, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "Aller needs à before the place you go to (à + le = au, à + les = aux).",
+                    "fix": fix
+                ]),
+                source: "Preposition rule"
+            ))
+        }
+        return issues
+    }
+
+    /// Flags main and dan written for mais and dans: "il y avait des nuages main il ne
+    /// pleuvait pas" → "mais", "dan le soir" → "dans". Main stays when an article or a
+    /// possessive comes before it ("ma main"), and only a clause after it counts.
+    private func soundAlikeLinkIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast() where tokens[index].isAdjacentToNext {
+            let token = tokens[index]
+            let next = tokens[index + 1]
+            let fix: String
+            if token.text == "main", index > 0, !tokens[index - 1].endsClause,
+               Self.determiners[tokens[index - 1].normalized] == nil,
+               !["la", "une", "ma", "ta", "sa", "notre", "votre", "leur", "cette", "à", "en", "de", "d'"].contains(tokens[index - 1].normalized),
+               Self.clauseSubjects.contains(next.normalized) || next.normalized == "vous" {
+                fix = "mais"
+            } else if token.normalized == "dan", token.text == "dan" || index == 0 || tokens[index - 1].endsClause,
+                      ["le", "la", "les", "l'", "un", "une", "mon", "ma", "mes", "ce", "cette", "quarante", "deux", "trois", "cinq", "dix", "vingt", "trente"].contains(next.normalized),
+                      index + 2 < tokens.count, next.isAdjacentToNext,
+                      lexicon.noun(tokens[index + 2].normalized) != nil,
+                      Self.numberWords.contains(next.normalized) || !lexicon.isVerb(tokens[index + 2].normalized) {
+                fix = "dans"
+            } else {
+                continue
+            }
+            issues.append(issue(
+                .lookAlike, .error, from: index, through: index, in: tokens,
+                replacement: matchingCase(of: token.text, fix),
+                explanation: explanations.render(.lookAlike, [
+                    "note": fix == "mais" ? "La main is the hand; but is mais." : "In or within is dans, with an s.",
+                    "fix": fix
+                ]),
+                source: "Look-alike list"
+            ))
+        }
+        return issues
+    }
+
     // MARK: - Negation
 
     /// Verbs whose object loses its article after a negative: "je ne mange pas de pain".
@@ -3112,7 +3868,8 @@ nonisolated struct FrenchGrammar: Grammar {
     /// Voir is left out too: it mostly takes specific things, as in "ils ne voyaient pas
     /// des choses qui me paraissaient évidentes".
     private static let negativeArticleVerbs = [
-        "avoir", "manger", "boire", "acheter", "prendre", "vouloir", "faire", "trouver", "chercher", "porter"
+        "avoir", "manger", "boire", "acheter", "prendre", "vouloir", "faire", "trouver", "chercher", "porter",
+        "attraper", "gagner", "recevoir", "perdre", "lire", "écrire"
     ]
 
     /// Object pronouns that can stand between ne and the verb: "je n'en mange pas", "il n'y a pas".
@@ -3134,8 +3891,18 @@ nonisolated struct FrenchGrammar: Grammar {
             guard ["pas", "jamais", "plus"].contains(tokens[index].normalized), tokens[index].isAdjacentToNext,
                   index + 2 < tokens.count else { return nil }
 
+            // In the passé composé the participle sits between pas and the article:
+            // "nous n'avons pas attrapé des poissons" → "pas attrapé de poissons". Then the
+            // participle names the verb, and avoir before pas is only its helper.
+            var participle: String?
+            if index + 3 < tokens.count, tokens[index + 1].isAdjacentToNext,
+               let verb = participleVerb(tokens[index + 1].normalized),
+               Self.negativeArticleVerbs.contains(verb), isForm(tokens[index - 1].normalized, of: "avoir") {
+                participle = verb
+            }
+
             // The article is one word, or de with la or l'.
-            let first = index + 1
+            let first = index + 1 + (participle == nil ? 0 : 1)
             let article = tokens[first].normalized
             var last = first
             if article == "de", tokens[first].isAdjacentToNext, ["la", "l'"].contains(tokens[first + 1].normalized) {
@@ -3148,12 +3915,16 @@ nonisolated struct FrenchGrammar: Grammar {
             let next = tokens[noun].normalized
             if article == "du", next == "tout" { return nil }
             if ["un", "une"].contains(article), ["seul", "seule"].contains(next) { return nil }
+            // "Il n'a jamais pris une décision": in the passé composé only du, de la and des are
+            // judged, since un and une there often mean "a single one".
+            if participle != nil, ["un", "une"].contains(article) { return nil }
             if next == "même" || next.first == "h" || lexicon.isInfinitive(next) { return nil }
 
             // The verb, then any object pronouns, then ne.
             let verb = index - 1
             guard tokens[verb].isAdjacentToNext,
-                  Self.negativeArticleVerbs.contains(where: { isForm(tokens[verb].normalized, of: $0) }) else { return nil }
+                  participle != nil || Self.negativeArticleVerbs.contains(where: { isForm(tokens[verb].normalized, of: $0) })
+            else { return nil }
             var before = verb - 1
             var afterY = false
             while before >= 0, tokens[before].isAdjacentToNext, Self.pronounsAfterNe.contains(tokens[before].normalized) {
@@ -3788,6 +4559,16 @@ nonisolated struct FrenchGrammar: Grammar {
                 clauseEarlier: etOrEstModel.clauseBefore(words, place.index)
             )
             if written == "est", etOrEstModel.isOpenQuestion(context, lexicon: lexicon) { continue }
+            if written == "est", estIsTheVerb(at: index, in: tokens) { continue }
+            if written == "et", let fix = etShouldBeEst(at: index, in: tokens) {
+                issues.append(issue(
+                    .etOrEst, .error, from: index, through: index, in: tokens,
+                    replacement: matchingCase(of: token.text, fix),
+                    explanation: explanations.render(.etOrEst, ["fix": fix]),
+                    source: "Et-or-est rule"
+                ))
+                continue
+            }
             let est = etOrEstModel.estProbability(context, lexicon: lexicon)
             let otherLikelihood = other == "est" ? est : 1 - est
             let fix = matchingCase(of: token.text, other)
@@ -3810,6 +4591,63 @@ nonisolated struct FrenchGrammar: Grammar {
             }
         }
         return issues
+    }
+
+    /// Determiners that start a noun subject. Du, de la and des are left out, since they
+    /// mostly start an object: "il mange du pain est du beurre" means et.
+    private static let subjectStarters: Set<String> = [
+        "le", "la", "l'", "les", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses",
+        "notre", "votre", "nos", "vos", "leur", "leurs", "ce", "cet", "cette", "ces"
+    ]
+
+    /// Whether the word at `index` is a finite verb and nothing else.
+    private func isOnlyFiniteVerb(_ token: Token) -> Bool {
+        let word = token.normalized
+        return !lexicon.conjugations(word).isEmpty && lexicon.participles(word).isEmpty
+            && lexicon.noun(word) == nil && lexicon.adjectiveLemmas(of: word).isEmpty
+    }
+
+    /// Whether est at `index` is the clause's verb, so the model mustn't turn it into et:
+    /// right after a noun subject ("j'espère le match est bien"), or after a subject with no
+    /// verb yet ("la maison construite en 1900 est belle").
+    private func estIsTheVerb(at index: Int, in tokens: [Token]) -> Bool {
+        var start = index
+        while start > 0, !tokens[start - 1].endsClause { start -= 1 }
+        // A noun subject just before: determiner and noun, not after a preposition.
+        if index >= 2, Self.subjectStarters.contains(tokens[index - 2].normalized),
+           tokens[index - 2].isAdjacentToNext, tokens[index - 1].isAdjacentToNext,
+           lexicon.noun(tokens[index - 1].normalized) != nil,
+           index == 2 || !Self.prepositions.contains(tokens[index - 3].normalized) {
+            return true
+        }
+        // A clause that opens with a noun subject and has no verb before est.
+        guard start < index, Self.subjectStarters.contains(tokens[start].normalized),
+              start + 1 < index, lexicon.noun(tokens[start + 1].normalized) != nil else { return false }
+        return !tokens[(start + 1)..<index].contains { isOnlyFiniteVerb($0) || ["et", "est"].contains($0.normalized) }
+    }
+
+    /// Words after et that only make sense after est: "le dîner et à six heures", "il et très content".
+    private static let afterEstOnly: Set<String> = [
+        "à", "au", "aux", "en", "dans", "chez", "très", "trop", "si", "vraiment", "toujours", "déjà", "ici", "là", "prêt", "prête"
+    ]
+
+    /// Returns est when et at `index` stands where the clause's verb belongs: after a noun
+    /// subject that opens the clause, before a place or a description, with no verb anywhere
+    /// else in the clause. "Le dîner et à six heures" → "est".
+    private func etShouldBeEst(at index: Int, in tokens: [Token]) -> String? {
+        guard index >= 2, index + 1 < tokens.count, tokens[index].isAdjacentToNext,
+              clauseCanStart(at: index - 2, in: tokens),
+              Self.subjectStarters.contains(tokens[index - 2].normalized), tokens[index - 2].isAdjacentToNext,
+              tokens[index - 1].isAdjacentToNext, lexicon.noun(tokens[index - 1].normalized) != nil else { return nil }
+        let next = tokens[index + 1].normalized
+        // "le café et chaud": chaud is listed as a noun too, but with no article it's the adjective.
+        let describes = Self.afterEstOnly.contains(next)
+            || (!lexicon.adjectiveLemmas(of: next).isEmpty && !lexicon.isVerb(next))
+        guard describes else { return nil }
+        var end = index + 1
+        while end < tokens.count - 1, !tokens[end].endsClause { end += 1 }
+        guard !tokens[(index + 1)...end].contains(where: isOnlyFiniteVerb) else { return nil }
+        return "est"
     }
 
     // MARK: - Capital letters
@@ -4441,7 +5279,7 @@ extension FrenchGrammar {
     /// Flags eu or été straight after a noun subject: "mon fils eu un bon match" → "a eu".
     /// Other participles can follow a noun as adjectives ("le livre ouvert"), so only these two count.
     func missingHelperAfterNounIssues(in tokens: [Token]) -> [Issue] {
-        var issues: [Issue] = []
+        var issues: [Issue] = missingHelperAfterNounSubjectIssues(in: tokens)
         for index in tokens.indices where clauseCanStart(at: index, in: tokens) {
             guard let noun = nounSubject(at: index, in: tokens),
                   ["eu", "été"].contains(tokens[noun.end].normalized),
@@ -4460,6 +5298,68 @@ extension FrenchGrammar {
         return issues
     }
 
+    /// Singular nouns that can take a plural verb: "la plupart pensent", "un tas sont venus".
+    private static let pluralMeaningNouns: Set<String> = ["plupart", "majorité", "minorité", "moitié", "nombre", "totalité", "tas", "foule", "partie"]
+
+    /// Adverbs that can stand between a subject and its verb: "mon fils malheureusement perdu".
+    private static let adverbsBeforeVerb: Set<String> = [
+        "malheureusement", "heureusement", "bien", "déjà", "aussi", "toujours", "enfin", "finalement", "vraiment", "souvent"
+    ]
+
+    /// Flags any other past participle straight after a noun subject, with no helper:
+    /// "un voisin venu chez moi" → "est venu", "ma famille visité ma mère" → "a visité".
+    ///
+    /// A participle after a noun is often an adjective ("le livre ouvert"), so the clause must
+    /// have no other verb, and an avoir verb needs an object after it to show it's an action.
+    private func missingHelperAfterNounSubjectIssues(in tokens: [Token]) -> [Issue] {
+        var issues: [Issue] = []
+        for index in tokens.indices where clauseCanStart(at: index, in: tokens) {
+            var subject = nounSubject(at: index, in: tokens)
+            // "mes nouvelles chaussures arrivé": a short adjective before the noun.
+            if index + 3 < tokens.count, let person = Self.subjectDeterminers[tokens[index].normalized],
+               tokens[index].isAdjacentToNext, tokens[index + 1].isAdjacentToNext, tokens[index + 2].isAdjacentToNext,
+               lexicon.adjectiveLemmas(of: tokens[index + 1].normalized).contains(where: { Self.prenominalAdjectives.contains($0) }),
+               lexicon.noun(tokens[index + 2].normalized) != nil {
+                subject = (person, index + 3)
+            }
+            guard let noun = subject, noun.end < tokens.count else { continue }
+            var at = noun.end
+            let adverb: Int? = Self.adverbsBeforeVerb.contains(tokens[at].normalized) && tokens[at].isAdjacentToNext ? at : nil
+            if adverb != nil { at += 1 }
+            guard at < tokens.count, !["eu", "été"].contains(tokens[at].normalized),
+                  tokens[at].text.first?.isLowercase == true,
+                  let verb = participleVerb(tokens[at].normalized), lexicon.conjugations(tokens[at].normalized).isEmpty
+            else { continue }
+            var end = at
+            while end < tokens.count - 1, !tokens[end].endsClause { end += 1 }
+            if end > at, tokens[(at + 1)...end].contains(where: {
+                isOnlyFiniteVerb($0) || Self.etreToAvoir[$0.normalized] != nil || Self.avoirTenses[$0.normalized] != nil
+            }) { continue }
+            let usesEtre = Self.etreVerbs.contains(verb)
+            if !usesEtre {
+                guard at + 1 < tokens.count, tokens[at].isAdjacentToNext,
+                      Self.determiners[tokens[at + 1].normalized] != nil else { continue }
+            }
+            let plural = noun.person == "3p"
+            let gender = lexicon.noun(tokens[noun.end - 1].normalized)?.gender ?? .masculine
+            guard let helper = lexicon.conjugate(usesEtre ? "être" : "avoir", "ip" + noun.person),
+                  let participle = usesEtre
+                    ? lexicon.participle(of: verb, gender: gender, number: plural ? .plural : .singular)
+                    : lexicon.participle(of: verb, gender: .masculine, number: .singular) else { continue }
+            let fix = [helper, adverb.map { tokens[$0].text }, participle].compactMap { $0 }.joined(separator: " ")
+            issues.append(issue(
+                .auxiliary, .error, from: adverb ?? at, through: at, in: tokens,
+                replacement: fix,
+                explanation: explanations.render(.wordChoice, [
+                    "note": "The past needs a helper verb before the participle\(usesEtre ? ": \(verb) takes être, and agrees with the subject." : ".")",
+                    "fix": fix
+                ]),
+                source: "Auxiliary rule · Lexique"
+            ))
+        }
+        return issues
+    }
+
     /// Flags a verb that doesn't agree with a short noun subject: "la journée étais" →
     /// "était", "les choses va" → "vont", "les travaux avançait" → "avançaient".
     ///
@@ -4469,15 +5369,31 @@ extension FrenchGrammar {
     func nounSubjectAgreementIssues(in tokens: [Token]) -> [Issue] {
         var issues: [Issue] = []
         for index in tokens.indices where clauseCanStart(at: index, in: tokens) {
-            guard let noun = nounSubject(at: index, in: tokens),
-                  let verb = verbIndex(from: noun.end, in: tokens) else { continue }
+            guard let noun = nounSubject(at: index, in: tokens) else { continue }
+            // "le match bien étais": one adverb may stand before the verb.
+            var start = noun.end
+            if start < tokens.count - 1, Self.adverbsBeforeVerb.contains(tokens[start].normalized), tokens[start].isAdjacentToNext {
+                start += 1
+            }
+            guard let verb = verbIndex(from: start, in: tokens) else { continue }
             let verbToken = tokens[verb]
             let readings = lexicon.conjugations(verbToken.normalized)
-            guard readings.count == 1, let reading = readings.first else { continue }
+            // "les chaussures achetées hier": a participle after the noun describes it.
+            guard readings.count == 1, let reading = readings.first,
+                  lexicon.participles(verbToken.normalized).isEmpty else { continue }
             let persons = Set(reading.codes.map { String($0.suffix(2)) })
             let firstOrSecond = persons.isSubset(of: ["1s", "2s", "1p", "2p"])
-            let singularForPlural = noun.person == "3p" && persons == ["3s"]
-            guard firstOrSecond || singularForPlural,
+            // "nos voiture est": the noun is singular, so the article is the slip, and the article rule fixes it.
+            let nounWord = tokens[noun.end - 1].normalized
+            let nounIsSingular = lexicon.noun(nounWord)?.number == .singular && !["s", "x", "z"].contains(where: { nounWord.hasSuffix($0) })
+            let singularForPlural = noun.person == "3p" && persons == ["3s"] && !nounIsSingular
+            // "l'équipe ont perdu": one noun, with no "de" after it, takes the il form, even
+            // when it names a group. "La plupart des gens pensent" has de, so it's left alone.
+            let pluralForSingular = noun.person == "3s" && persons == ["3p"] && noun.end == index + 2
+                && !Self.pluralMeaningNouns.contains(tokens[index + 1].normalized)
+                // "mon fils et ma femme sont": a second subject after et or ou makes it plural.
+                && (index == 0 || !["et", "ou", "ni"].contains(tokens[index - 1].normalized))
+            guard firstOrSecond || singularForPlural || pluralForSingular,
                   let tense = Self.tensePriority.first(where: { tense in reading.codes.contains { $0.hasPrefix(tense) } }),
                   let fix = lexicon.conjugate(reading.verb, tense + noun.person),
                   fix != verbToken.normalized else { continue }
@@ -4485,7 +5401,9 @@ extension FrenchGrammar {
                 .conjugation, .error, from: verb, through: verb, in: tokens,
                 replacement: matchingCase(of: verbToken.text, fix),
                 explanation: explanations.render(.wordChoice, [
-                    "note": noun.person == "3p"
+                    "note": pluralForSingular
+                        ? "The subject is one thing, even if it's a group, so the verb takes the il or elle form."
+                        : noun.person == "3p"
                         ? "The subject is plural, so the verb takes the ils form."
                         : "The subject is a noun, so the verb takes the il or elle form.",
                     "fix": fix

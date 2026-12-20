@@ -31,6 +31,7 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
     case wordChoice
     case negation
     case negativeArticle
+    case doubledArticle
     case idiom
     case accentAfterVerb
     case accentAfterJusqu
@@ -98,6 +99,7 @@ nonisolated enum ExplanationKey: String, CaseIterable, Codable, Sendable {
         case .enArticle: ["fix"]
         case .negation: ["corrected"]
         case .negativeArticle: ["article", "negation", "fix"]
+        case .doubledArticle: ["determiner", "fix"]
         case .idiom: ["suggestion", "note"]
         case .accentAfterVerb: ["verb"]
         case .accentAfterJusqu, .accentAfterDans, .graveInIlYA: []

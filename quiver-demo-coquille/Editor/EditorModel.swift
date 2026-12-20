@@ -911,7 +911,9 @@ final class EditorModel {
         english = .translating
         translationTask = Task {
             do {
-                let translated = try await translator.translate(source)
+                // Quoted text is skipped by the checker and kept as written in the English too.
+                let raw = try await translator.translate(source)
+                let translated = Quotes.restoringQuoted(from: source, in: raw)
                 // A line whose emphasis didn't survive translation gets its emphasized words
                 // translated on their own, to find them again in the English.
                 var spanTranslations: [[String]] = Array(repeating: [], count: lines.count)

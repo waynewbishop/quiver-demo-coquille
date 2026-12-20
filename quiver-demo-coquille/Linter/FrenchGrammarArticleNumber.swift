@@ -97,6 +97,70 @@ extension FrenchGrammar {
                 ))
             }
         }
+        return issues + possessiveNumberIssues(in: text)
+    }
+
+    /// Singular possessives with their plurals: mon → mes, notre → nos. Leur is left out,
+    /// since it's also the pronoun in "je leur parle".
+    static let pluralOfPossessive: [String: String] = [
+        "mon": "mes", "ma": "mes", "ton": "tes", "ta": "tes", "son": "ses", "sa": "ses",
+        "notre": "nos", "votre": "vos"
+    ]
+
+    /// Plural possessives with their singular forms, masculine then feminine.
+    static let singularOfPossessive: [String: (masculine: String, feminine: String)] = [
+        "mes": ("mon", "ma"), "tes": ("ton", "ta"), "ses": ("son", "sa"),
+        "nos": ("notre", "notre"), "vos": ("votre", "votre"), "leurs": ("leur", "leur")
+    ]
+
+    /// Feminine nouns whose h is aspirated, so they take ma, ta, sa: ma hache, sa honte.
+    static let aspiratedH: Set<String> = [
+        "hache", "haie", "haine", "halte", "hanche", "harpe", "hâte", "hausse", "hauteur", "honte",
+        "housse", "hutte", "hernie", "hargne", "harde", "hotte", "houle", "huée", "hiérarchie", "hyène"
+    ]
+
+    /// Subject pronouns after which son can only be a slip for sont: "ils son contents".
+    static let subjectPronounsBeforeSon: Set<String> = ["ils", "elles", "il", "elle", "on"]
+
+    /// Flags a possessive whose number doesn't match its noun, and fixes the possessive:
+    /// "son matchs" → "ses matchs", "nos équipe" → "notre équipe".
+    func possessiveNumberIssues(in text: TaggedText) -> [Issue] {
+        let tokens = text.tokens
+        var issues: [Issue] = []
+        for index in tokens.indices.dropLast() {
+            let possessive = tokens[index]
+            let noun = tokens[index + 1]
+            let word = noun.normalized
+            guard possessive.isAdjacentToNext, noun.text.first?.isUppercase == false,
+                  !lexicon.isInfinitive(word), let entry = lexicon.noun(word),
+                  lexicon.adjectiveLemmas(of: word).isEmpty else { continue }
+            // "Elles son parties": after a subject pronoun, son is a slip for sont, which the
+            // look-alike rule fixes.
+            if possessive.normalized == "son", index > 0, tokens[index - 1].isAdjacentToNext,
+               Self.subjectPronounsBeforeSon.contains(tokens[index - 1].normalized) { continue }
+            let fix: String
+            if let plural = Self.pluralOfPossessive[possessive.normalized], isSurelyPlural(word) {
+                fix = plural
+            } else if let singular = Self.singularOfPossessive[possessive.normalized], entry.number == .singular,
+                      !["s", "x", "z"].contains(where: { word.hasSuffix($0) }),
+                      plural(of: word, gender: entry.gender) != nil, let gender = entry.gender {
+                // Mon, ton and son go before a feminine noun that starts with a vowel: mon équipe.
+                // An aspirated h counts as a consonant: ma hache, not mon hache.
+                let vowelSound = noun.startsWithVowelOrH && !Self.aspiratedH.contains(noun.normalized)
+                fix = gender == .masculine || vowelSound ? singular.masculine : singular.feminine
+            } else {
+                continue
+            }
+            issues.append(issue(
+                .article, .error, from: index, through: index, in: tokens,
+                replacement: matchingCase(of: possessive.text, fix),
+                explanation: explanations.render(.wordChoice, [
+                    "note": "The possessive must match the number of \(noun.text).",
+                    "fix": fix + " " + noun.text
+                ]),
+                source: "Article rule · Lexique"
+            ))
+        }
         return issues
     }
 }

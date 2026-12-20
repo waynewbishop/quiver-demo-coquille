@@ -9,11 +9,14 @@ import SwiftUI
 import WidgetKit
 
 /// The postcard palette from the design: cream ground, navy ink and one blue.
+/// Both widgets' colours. Ground, ink, secondary and blue follow light and dark mode
+/// from the widget's asset catalog: dark mode uses the app's own dark panel (#1C1C1E),
+/// near-white ink and its lighter dark-mode blue.
 enum TableauColor {
-    static let ground = Color(red: 0.980, green: 0.976, blue: 0.961)
-    static let ink = Color(red: 0.078, green: 0.129, blue: 0.239)
-    static let secondary = Color(red: 0.357, green: 0.392, blue: 0.471)
-    static let blue = Color(red: 0.145, green: 0.341, blue: 0.839)
+    static let ground = Color("WidgetGround")
+    static let ink = Color("WidgetInk")
+    static let secondary = Color("WidgetSecondary")
+    static let blue = Color("WidgetBlue")
     /// The navy behind a photo face's caption and any day without a painting.
     static let shade = Color(red: 0.055, green: 0.078, blue: 0.141)
 }
