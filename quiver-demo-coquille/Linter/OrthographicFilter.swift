@@ -57,6 +57,10 @@ struct OrthographicFilter: LinguisticFilter {
     /// The issue for one word the system spellchecker reports, or nil when Lexique knows it.
     private func issue(for misspelling: Misspelling, in context: LintContext) -> Issue? {
         guard !knows(misspelling.word) else { return nil }
+        // A capital anywhere but a sentence's first word marks a name, as in "Trader Joe's"
+        // or "Woodinville", which no dictionary can be expected to know. Holidays such as
+        // "Noel" still get their accents.
+        if Self.isName(misspelling.word, at: misspelling.offset, in: context.text) { return nil }
         if mayBeRunTogether(misspelling, in: context.text), let fix = runTogetherFix(for: misspelling.word) {
             return runTogetherIssue(misspelling, fix: fix)
         }
@@ -221,6 +225,13 @@ struct OrthographicFilter: LinguisticFilter {
 
     /// Holidays written with a capital in mid-sentence that still need their accents: "de Noel" → "de Noël".
     static let capitalizedHolidays: Set<String> = ["noel", "paques"]
+
+    /// Whether `word` at `offset` reads as a name: capitalized, not the first word of its
+    /// sentence, and not a holiday that still needs its accents.
+    static func isName(_ word: String, at offset: Int, in text: String) -> Bool {
+        guard word.first?.isUppercase == true, !opensSentence(at: offset, in: text) else { return false }
+        return !capitalizedHolidays.contains(withoutAccents(word))
+    }
 
     /// The spelling among `spellings` the learner most likely meant by `word`, or nil
     /// when none stands out.

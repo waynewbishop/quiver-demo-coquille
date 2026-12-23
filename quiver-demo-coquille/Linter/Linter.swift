@@ -14,7 +14,7 @@ struct Linter {
     /// Tags each pass's tokens for the grammar rules; `nil` leaves every word without a verdict.
     let tag: (@Sendable ([Token]) -> TaggedText)?
 
-    /// Builds the pipeline: spelling first, then each of the grammar's rules as its own filter.
+    /// Builds the pipeline: the English check, then spelling, then each of the grammar's rules as its own filter.
     init(
         spellChecker: any SpellChecker,
         grammar: any Grammar,
@@ -22,7 +22,8 @@ struct Linter {
         explanations: ExplanationTemplates
     ) {
         let spelling = OrthographicFilter(spellChecker: spellChecker, lexicon: lexicon, explanations: explanations)
-        filters = [spelling] + grammar.rules.map { GrammarRuleFilter(rule: $0) }
+        // The language check runs first, so an English sentence is one issue, not many.
+        filters = [LanguageFilter(), spelling] + grammar.rules.map { GrammarRuleFilter(rule: $0) }
         tag = { grammar.tag($0) }
     }
 

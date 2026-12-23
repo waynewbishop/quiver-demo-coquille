@@ -36,6 +36,7 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
     case capitalization
     case number
     case quotation
+    case notFrench
 
     /// The short uppercase label shown at the top of an issue card.
     var label: String {
@@ -67,6 +68,7 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
         case .capitalization: "CAPITAL LETTERS"
         case .number: "NUMBERS"
         case .quotation: "QUOTATION"
+        case .notFrench: "NOT FRENCH"
         }
     }
 
@@ -100,6 +102,7 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
         case .capitalization: "Capital letters (le lundi)"
         case .number: "Numbers and times (vingt-deux)"
         case .quotation: "Quotation marks"
+        case .notFrench: "Writing in English"
         }
     }
 
@@ -133,6 +136,7 @@ nonisolated enum IssueKind: String, CaseIterable, Codable, Equatable, Sendable {
         case .capitalization: "Majuscules"
         case .number: "Nombres"
         case .quotation: "Guillemets"
+        case .notFrench: "Pas en français"
         }
     }
 }

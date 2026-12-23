@@ -594,8 +594,9 @@ private struct WordChips: View {
     }
 }
 
-/// Lays out views in rows, wrapping to the next row when one is full.
-private struct FlowLayout: Layout {
+/// Lays out views in rows, wrapping to the next row when one is full. Shared with the
+/// painting picker's theme buttons on the Mac.
+struct FlowLayout: Layout {
     var spacing: CGFloat
 
     /// The height of the rows the subviews wrap into within the proposed width.

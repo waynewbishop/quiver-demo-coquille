@@ -30,6 +30,8 @@ struct EditorScreen: View {
     /// The entries list as a sheet, on iPhone and iPad.
     @State private var showsEntries = false
     @State private var fileProblem: FileProblem?
+    /// Whether Save's note about the example is showing.
+    @State private var showsExampleNote = false
     /// A command chosen in the File menu, handled and cleared by this window.
     @State private var fileRequest: FileRequest?
     /// Where the learner asked to go while there's work that isn't saved, awaiting Save or Don't Save.
@@ -162,6 +164,17 @@ struct EditorScreen: View {
             } message: { _ in
                 Text("Your changes are still here. Save them as a new entry to keep both versions, reload the file and let your changes go, or replace the file with your version.")
             }
+            .alert("Examples aren’t saved", isPresented: $showsExampleNote) {
+                Button("Save as New Entry") {
+                    model.keepExampleAsOwnWriting()
+                    // After the alert closes, so the title sheet can open.
+                    Task { @MainActor in save(then: nil) }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("The example is for practice, so it isn’t kept in your journal. You can save your corrected version as a new entry of your own.")
+            }
             .alert(fileProblem?.title ?? "", isPresented: showsFileProblem, presenting: fileProblem) { _ in
                 Button("OK", role: .cancel) {}
             } message: { problem in
@@ -182,7 +195,7 @@ struct EditorScreen: View {
             .focusedSceneValue(\.fileRequest, $fileRequest)
             .focusedSceneValue(\.editorModel, model)
             .focusedSceneValue(\.fileMenuState, FileMenuState(
-                canSave: model.canSave,
+                canSave: model.offersSave,
                 canExport: model.hasText,
                 hasOpenEntry: model.fileURL != nil,
                 hasPainting: model.tableau != nil,
@@ -533,6 +546,11 @@ struct EditorScreen: View {
 
     /// Saves the writing, asking for a title first when it isn't an entry yet, then goes on to `move`.
     private func save(then move: Move?) {
+        // The example isn't kept: explain, and offer to keep the corrected text as a new entry.
+        if move == nil, model.isExample {
+            showsExampleNote = true
+            return
+        }
         guard model.canSave else {
             if let move { carryOut(move) }
             return
@@ -695,7 +713,7 @@ struct EditorScreen: View {
     @ViewBuilder
     private var saveMenuItems: some View {
         Button("Save", systemImage: "square.and.arrow.down") { save(then: nil) }
-            .disabled(!model.canSave)
+            .disabled(!model.offersSave)
         Button("Save as…", systemImage: "plus.square.on.square") { naming = Naming(asNewEntry: true, then: nil) }
             .disabled(!model.canSave || model.fileURL == nil)
         Button("Rename…", systemImage: "pencil") { startRenaming() }
@@ -716,7 +734,7 @@ struct EditorScreen: View {
         Button("Paste") { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
         Divider()
         Button("Save") { save(then: nil) }
-            .disabled(!model.canSave)
+            .disabled(!model.offersSave)
     }
     #endif
 
@@ -837,7 +855,7 @@ struct EditorScreen: View {
                     .menuStyle(.button)
                     .buttonStyle(.borderless)
                     .fixedSize()
-                    .disabled(!model.canSave)
+                    .disabled(!model.offersSave)
                     .help("Save to your journal (⌘S)")
                     .padding(.trailing, 16)
                 }

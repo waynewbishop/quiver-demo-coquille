@@ -111,7 +111,7 @@ struct MoreMenuItems: View {
             Button("New", systemImage: "square.and.pencil") { request(.new) }
                 .disabled(!model.hasText && model.fileURL == nil)
             Button(model.saveNeedsTitle ? "Save…" : "Save", systemImage: "square.and.arrow.down") { request(.save) }
-                .disabled(!model.canSave)
+                .disabled(!model.offersSave)
             Button("Share as Postcard…", systemImage: "envelope") { request(.sharePostcard) }
                 .disabled(model.postcardContent == nil)
             ShareLink(ShareTitles.text, item: model.plainText)

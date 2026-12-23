@@ -275,16 +275,26 @@ struct PaintingPicker: View {
         }
     }
 
-    /// "All" first, then one button per theme; the chosen one is filled.
-    private var themeChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip("All", isOn: themeID == nil) { themeID = nil }
-                ForEach(Self.themes, id: \.id) { theme in
-                    chip(theme.buttonTitle, isOn: theme.id == themeID) { themeID = theme.id }
-                }
-            }
+    /// "All" first, then one button per theme; the chosen one is filled. On iOS they scroll
+    /// sideways under a finger. On the Mac they wrap onto rows instead: a mouse wheel only
+    /// scrolls up and down, and a sideways strip with a hidden scroll bar can't be moved there.
+    @ViewBuilder private var themeChips: some View {
+        #if os(macOS)
+        FlowLayout(spacing: 8) { chipButtons }
             .padding(.horizontal, 20)
+        #else
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) { chipButtons }
+                .padding(.horizontal, 20)
+        }
+        #endif
+    }
+
+    /// The theme buttons themselves, laid out by `themeChips`.
+    @ViewBuilder private var chipButtons: some View {
+        chip("All", isOn: themeID == nil) { themeID = nil }
+        ForEach(Self.themes, id: \.id) { theme in
+            chip(theme.buttonTitle, isOn: theme.id == themeID) { themeID = theme.id }
         }
     }
 

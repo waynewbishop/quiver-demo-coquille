@@ -706,6 +706,36 @@ final class EditorModelTests: XCTestCase {
         XCTAssertFalse(model.needsSaveDecision)
     }
 
+    // Save stays active on the example, so it can explain why the example isn't kept.
+    func testExampleOffersSaveToExplain() throws {
+        let model = try makeModel(try makeJournal())
+        model.loadExample()
+        XCTAssertTrue(model.isExample)
+        XCTAssertTrue(model.offersSave)
+        XCTAssertFalse(model.canSave)
+    }
+
+    // Keeping the example makes it the learner's own writing, which Save can keep as a new entry.
+    func testKeptExampleCanBeSavedAsNewEntry() throws {
+        let files = try makeJournal()
+        let model = try makeModel(files)
+        model.loadExample(index: 0)
+        model.keepExampleAsOwnWriting()
+        XCTAssertFalse(model.isExample)
+        XCTAssertTrue(model.canSave)
+        XCTAssertTrue(model.saveNeedsTitle)
+        try model.save(title: "Mon voisin")
+        XCTAssertEqual(files.journal.entries.count, 1)
+    }
+
+    // Blank writing offers no Save, example or not.
+    func testBlankWritingOffersNoSave() throws {
+        let model = try makeModel(try makeJournal())
+        model.startNew()
+        XCTAssertFalse(model.isExample)
+        XCTAssertFalse(model.offersSave)
+    }
+
     // The next launch reopens the entry with the changes it hadn't saved, still marked edited.
     func testRestoreBringsBackUnsavedChanges() throws {
         let files = try makeJournal()

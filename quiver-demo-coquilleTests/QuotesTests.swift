@@ -111,8 +111,9 @@ final class QuotesTests: XCTestCase {
 
     // An unclosed quote only silences the rest of its own line.
     func testUnclosedQuoteStopsAtLineEnd() throws {
-        let issues = try linter().lint("Je suis allé à \"Mom's Market.\nChez Joe.")
-        XCTAssertTrue(issues.contains { $0.kind == .spelling || $0.original == "Joe" })
+        // A lowercase word on the next line, since a capitalized one mid-sentence now reads as a name.
+        let issues = try linter().lint("Je suis allé à \"Mom's Market.\nUn potluck.")
+        XCTAssertTrue(issues.contains { $0.original == "potluck" })
         XCTAssertEqual(Quotes.unclosed(in: "a \"b\nc"), [2])
     }
 

@@ -92,7 +92,8 @@ final class EditorModel {
     @ObservationIgnored private var lintTask: Task<Void, Never>?
     /// Whether the editor holds Try an example, whose mistakes aren't the learner's.
     /// It ends once the example's opening sentence is gone: cleared, deleted, or typed over.
-    @ObservationIgnored private var isRehearsal = false
+    /// Observed, so Save's note about the example follows it.
+    private var isRehearsal = false
     @ObservationIgnored private var translationTask: Task<Void, Never>?
 
     /// How long typing must pause before the text is linted.
@@ -142,6 +143,26 @@ final class EditorModel {
     /// Whether Save can keep this writing: anything but the example, once there's French.
     var canSave: Bool {
         !isRehearsal && (hasText || fileURL != nil)
+    }
+
+    /// Whether the editor holds the example. Save stays active for it, but explains that
+    /// the example isn't kept and offers to keep the corrected text as a new entry.
+    var isExample: Bool {
+        isRehearsal && hasText
+    }
+
+    /// Whether the Save button is active: for writing Save can keep, or for the example,
+    /// so a learner who tries to save it learns why it isn't kept instead of meeting a dim button.
+    var offersSave: Bool {
+        canSave || isExample
+    }
+
+    /// Makes the example the learner's own unsaved writing, so Save can keep their corrected
+    /// version as a new entry. Its earlier mistakes were the example's, so none count as theirs.
+    func keepExampleAsOwnWriting() {
+        guard isRehearsal else { return }
+        isRehearsal = false
+        currentExampleIndex = nil
     }
 
     /// Whether any text is selected, for Cut and Copy.

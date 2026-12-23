@@ -27,11 +27,11 @@ final class LinguisticFilterTests: XCTestCase {
         )
     }
 
-    // The default pipeline runs spelling first, then each grammar rule as its own filter.
+    // The default pipeline runs the English check first, then spelling, then each grammar rule as its own filter.
     func testDefaultPipelineDescribesItsFilters() throws {
         let filters = try linter().filters
         XCTAssertEqual(filters.map(\.identifier), [
-            "orthography.spelling",
+            "orthography.language", "orthography.spelling",
             "grammar.gender", "grammar.gender.predicted", "grammar.contraction", "grammar.elision", "grammar.accent",
             "grammar.auxiliary", "grammar.subjunctive", "grammar.objectPronoun", "grammar.relativePronoun", "grammar.conjugation", "grammar.siClause", "grammar.futureAfterQuand", "grammar.participle",
             "grammar.hyphen", "grammar.doubleDeterminer", "grammar.quantityDe", "grammar.etreForm", "grammar.precedingObject", "grammar.narrativeTense",
